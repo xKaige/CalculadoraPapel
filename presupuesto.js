@@ -156,7 +156,8 @@ sec.innerHTML = `
     <div><label for="tsGramaje">Gramaje</label><div class="field"><input id="tsGramaje" inputmode="decimal"><span class="unit">g/m²</span></div></div>
     <div class="full ts-gnota" id="tsGramajeNota" hidden></div>
     <div><label for="tsPapelPrecio">Precio</label><div class="field"><input id="tsPapelPrecio" inputmode="decimal"><button type="button" class="pr-cur" id="tsPapelMon" data-cur="USD">US$</button></div></div>
-    <div><label for="tsPapelUnidad">Por</label><select id="tsPapelUnidad" class="ts-select"><option value="kg">kilo</option><option value="pliego">pliego de compra</option></select></div>
+    <div><label for="tsPapelUnidad">Por</label><select id="tsPapelUnidad" class="ts-select"><option value="kg">kilo</option><option value="pliego">pliego de compra</option><option value="paquete">paquete</option></select></div>
+    <div id="tsPapelPaqBox" hidden><label for="tsPapelPaq">Hojas por paquete</label><div class="field"><input id="tsPapelPaq" inputmode="numeric" placeholder="250"><span class="unit">hojas</span></div></div>
     <div><label for="tsCw">Hoja de compra ancho</label><div class="field"><input id="tsCw" inputmode="decimal"><span class="unit">cm</span></div></div>
     <div><label for="tsCh">Hoja de compra alto</label><div class="field"><input id="tsCh" inputmode="decimal"><span class="unit">cm</span></div></div>
     <div class="full"><label for="tsCorte">Pliego de máquina</label>
@@ -203,7 +204,8 @@ sec.innerHTML = `
     <div><label for="tsTapaPapelNombre">Tipo</label><input id="tsTapaPapelNombre" placeholder="Ilustración" style="padding-right:12px"></div>
     <div><label for="tsTapaGramaje">Gramaje</label><div class="field"><input id="tsTapaGramaje" inputmode="decimal"><span class="unit">g/m²</span></div></div>
     <div><label for="tsTapaPrecio">Precio</label><div class="field"><input id="tsTapaPrecio" inputmode="decimal"><button type="button" class="pr-cur" id="tsTapaMon" data-cur="USD">US$</button></div></div>
-    <div><label for="tsTapaUnidad">Por</label><select id="tsTapaUnidad" class="ts-select"><option value="kg">kilo</option><option value="pliego">pliego de compra</option></select></div>
+    <div><label for="tsTapaUnidad">Por</label><select id="tsTapaUnidad" class="ts-select"><option value="kg">kilo</option><option value="pliego">pliego de compra</option><option value="paquete">paquete</option></select></div>
+    <div id="tsTapaPaqBox" hidden><label for="tsTapaPaq">Hojas por paquete</label><div class="field"><input id="tsTapaPaq" inputmode="numeric" placeholder="250"><span class="unit">hojas</span></div></div>
     <div><label for="tsTapaCw">Hoja de compra ancho</label><div class="field"><input id="tsTapaCw" inputmode="decimal"><span class="unit">cm</span></div></div>
     <div><label for="tsTapaCh">Hoja de compra alto</label><div class="field"><input id="tsTapaCh" inputmode="decimal"><span class="unit">cm</span></div></div>
     <div class="full"><label for="tsTapaCorte">Pliego de máquina</label>
@@ -399,10 +401,10 @@ let microPlanchas = {};   // cantidad → planchas de micro (texto como se escri
 let margenCant = {};   // cantidad → ganancia % propia (texto como se escribió)
 const termSel = {};   // id → { on, lados }
 const CAMPOS = ['tsFecha', 'tsCliente', 'tsTrabajo', 'tsCantidades', 'tsTw', 'tsTh', 'tsCalle', 'tsPinza', 'tsPoses', 'tsPapelSel', 'tsPapelNombre', 'tsGramaje',
-  'tsPapelPrecio', 'tsPapelUnidad', 'tsCw', 'tsCh', 'tsCorte', 'tsMw', 'tsMh', 'tsMaquina', 'tsColF', 'tsColD', 'tsDemFrente', 'tsDemDorso', 'tsDemPct',
+  'tsPapelPrecio', 'tsPapelUnidad', 'tsPapelPaq', 'tsCw', 'tsCh', 'tsCorte', 'tsMw', 'tsMh', 'tsMaquina', 'tsColF', 'tsColD', 'tsDemFrente', 'tsDemDorso', 'tsDemPct',
   'tsMicroTipo', 'tsMicroW', 'tsMicroH', 'tsMicroPor', 'tsMicroPrecio', 'tsPreimp', 'tsPruebas', 'tsFlete', 'tsOtro', 'tsPorCaja', 'tsCajaPrecio', 'tsMargen', 'tsDesc', 'tsSacabocado', 'tsCunoMolde',
   'tsCajaTipo', 'tsCajaL', 'tsCajaA', 'tsCajaH', 'tsPiezasTroquel', 'tsTroqCierre', 'tsTroqLeng', 'tsTroqPeg', 'tsTroqGuarda', 'tsTroqFondo', 'tsTroqBocas', 'tsTroqSalto', 'tsTroqArm', 'tsDesbarbado', 'tsVentana', 'tsArmado', 'tsEmpaque',
-  'tsPaginas', 'tsPagsCara', 'tsTapaPapelSel', 'tsTapaPapelNombre', 'tsTapaGramaje', 'tsTapaPrecio', 'tsTapaUnidad', 'tsTapaCw', 'tsTapaCh', 'tsTapaCorte', 'tsTapaColF', 'tsTapaColD', 'tsTapaLomo', 'tsTapaPoses'];
+  'tsPaginas', 'tsPagsCara', 'tsTapaPapelSel', 'tsTapaPapelNombre', 'tsTapaGramaje', 'tsTapaPrecio', 'tsTapaUnidad', 'tsTapaPaq', 'tsTapaCw', 'tsTapaCh', 'tsTapaCorte', 'tsTapaColF', 'tsTapaColD', 'tsTapaLomo', 'tsTapaPoses'];
 
 function valorInicial(k) {
   const el = $(k);
@@ -445,7 +447,7 @@ function guardarLocal() { try { localStorage.setItem('test-v1', JSON.stringify(s
 // ---------- Catálogo ----------
 function llenarSelects() {
   const ps = $('tsPapelSel'), prevP = ps.value;
-  ps.innerHTML = '<option value="">— Elegir del catálogo —</option>' + cat.papeles.map(p => `<option value="${p.id}">${esc(p.nombre)} ${esc(p.gramaje)} g · ${p.moneda === 'USD' ? 'US$' : '$'} ${fmt(p.precio)}/${p.unidad === 'kg' ? 'kg' : 'pl.'}</option>`).join('');
+  ps.innerHTML = '<option value="">— Elegir del catálogo —</option>' + cat.papeles.map(p => `<option value="${p.id}">${esc(p.nombre)} ${esc(p.gramaje)} g · ${p.moneda === 'USD' ? 'US$' : '$'} ${fmt(p.precio)}/${p.unidad === 'kg' ? 'kg' : p.unidad === 'paquete' ? `paq.${p.paq ? ' de ' + p.paq : ''}` : 'pl.'}</option>`).join('');
   ps.value = prevP;
   const tp = $('tsTapaPapelSel'), prevT = tp.value;
   tp.innerHTML = ps.innerHTML; tp.value = prevT;
@@ -475,7 +477,7 @@ function pintarTerminaciones() {
   }).join('') || '<p class="estado">No hay terminaciones cargadas. Agregalas en Configuración.</p>';
 }
 const ESQ = {
-  papeles: [['nombre', 'Tipo', 't'], ['gramaje', 'g/m²', 'n'], ['precio', 'Precio', 'n'], ['unidad', 'Por', ['kg', 'pliego']], ['moneda', 'Moneda', ['ARS', 'USD']], ['w', 'Ancho cm', 'n'], ['h', 'Alto cm', 'n']],
+  papeles: [['nombre', 'Tipo', 't'], ['gramaje', 'g/m²', 'n'], ['precio', 'Precio', 'n'], ['unidad', 'Por', ['kg', 'pliego', 'paquete']], ['paq', 'Hojas/paq.', 'n'], ['moneda', 'Moneda', ['ARS', 'USD']], ['w', 'Ancho cm', 'n'], ['h', 'Alto cm', 'n']],
   maquinas: [['nombre', 'Nombre', 't'], ['anchoMax', 'Máx. ancho cm', 'n'], ['altoMax', 'Máx. alto cm', 'n'], ['colores', 'Colores', 'n'], ['chapa', 'Chapa', 'n'], ['postura', 'Postura x color', 'n'], ['millar', 'Millar x color', 'n'], ['minMillar', 'Mín. millares', 'n'], ['moneda', 'Moneda', ['ARS', 'USD']]],
   terminaciones: [['nombre', 'Nombre', 't'], ['unidad', 'Se cobra', Object.keys(UNIDADES)], ['precio', 'Precio', 'n'], ['postura', 'Postura fija', 'n'], ['moneda', 'Moneda', ['ARS', 'USD']], ['porLado', 'Por lado', 'b']],
 };
@@ -660,7 +662,7 @@ function entrada() {
     tapa = {
       poses: num($('tsTapaPoses').value) > 0 ? Math.floor(num($('tsTapaPoses').value)) : tapaAutoPoses,
       colF: Math.floor(num($('tsTapaColF').value)), colD: Math.floor(num($('tsTapaColD').value)), mismaChapa: $('tsTapaMismaChapa').checked,
-      papel: { nombre: `${$('tsTapaPapelNombre').value.trim()} ${tg ? fmt(tg, 0) + ' g' : ''}`.trim(), gramaje: tapaGramajeCalc ?? tg, precio: num($('tsTapaPrecio').value), unidad: $('tsTapaUnidad').value, moneda: tapaMon },
+      papel: { nombre: `${$('tsTapaPapelNombre').value.trim()} ${tg ? fmt(tg, 0) + ' g' : ''}`.trim(), gramaje: tapaGramajeCalc ?? tg, precio: num($('tsTapaPrecio').value), unidad: $('tsTapaUnidad').value, porPaquete: Math.floor(num($('tsTapaPaq').value)), moneda: tapaMon },
       compra: { w: tcw, h: tch }, corte: tcorte, maq: tmaq,
     };
   }
@@ -682,7 +684,7 @@ function entrada() {
     base: {
       revista: rev ? { paginas: Math.floor(num($('tsPaginas').value)), pagsCara, retiracion: $('tsMismaChapa').checked } : null, tapa,
       poses, colF: Math.floor(num($('tsColF').value)), colD: Math.floor(num($('tsColD').value)), mismaChapa: $('tsMismaChapa').checked,
-      papel: { nombre: `${$('tsPapelNombre').value.trim()} ${num($('tsGramaje').value) ? fmt(num($('tsGramaje').value), 0) + ' g' : ''}`.trim(), gramaje: gramajeCalc ?? num($('tsGramaje').value), precio: num($('tsPapelPrecio').value), unidad: $('tsPapelUnidad').value, moneda: papelMon },
+      papel: { nombre: `${$('tsPapelNombre').value.trim()} ${num($('tsGramaje').value) ? fmt(num($('tsGramaje').value), 0) + ' g' : ''}`.trim(), gramaje: gramajeCalc ?? num($('tsGramaje').value), precio: num($('tsPapelPrecio').value), unidad: $('tsPapelUnidad').value, porPaquete: Math.floor(num($('tsPapelPaq').value)), moneda: papelMon },
       compra: { w: cw, h: ch }, corte: corte || 0, maq,
       maquina: maquina || {},
       demasia: { frente: num($('tsDemFrente').value), dorso: num($('tsDemDorso').value), pct: num($('tsDemPct').value) },
@@ -811,6 +813,8 @@ function margenDe(cant) {
 function calcular() {
   document.querySelectorAll('#tsUTr button').forEach(b => b.setAttribute('aria-pressed', b.dataset.u === uTr));
   document.querySelectorAll('.tsUT').forEach(el => el.textContent = uTr);
+  $('tsPapelPaqBox').hidden = $('tsPapelUnidad').value !== 'paquete';
+  $('tsTapaPaqBox').hidden = $('tsTapaUnidad').value !== 'paquete';
   const conDorso = Math.floor(num($('tsColD').value)) > 0;
   $('tsDemDorsoBox').classList.toggle('calle-campo', true); $('tsDemDorsoBox').classList.toggle('off', !conDorso);
   $('tsDemDorso').disabled = !conDorso;
@@ -885,6 +889,7 @@ function calcular() {
   pintarMargenes(cants);
   const res = cants.map(cant => calc1(b, cant, margenDe(cant)));
   if (res.some(r => r.faltas?.dolar)) avisos.push('Hay precios en dólares y no hay cotización: esos ítems quedaron en 0.');
+  if (res.some(r => r.faltas?.paquete)) avisos.push('El papel se cobra por paquete: cargá cuántas hojas trae cada paquete.');
   if (verCant >= res.length) verCant = 0;
   pintarPlanchas(cants, res);
   ultimo = { E, cants, res };
@@ -1143,7 +1148,7 @@ $('tsTapaChips').addEventListener('click', e => { const x = e.target.closest('.c
 $('tsTapaPapelSel').addEventListener('change', () => {
   const p = cat.papeles.find(x => x.id === $('tsTapaPapelSel').value); if (!p) return;
   $('tsTapaPapelNombre').value = p.nombre; $('tsTapaGramaje').value = p.gramaje; $('tsTapaPrecio').value = String(p.precio).replace('.', ',');
-  $('tsTapaUnidad').value = p.unidad; tapaMon = p.moneda;
+  $('tsTapaUnidad').value = p.unidad; tapaMon = p.moneda; $('tsTapaPaq').value = p.unidad === 'paquete' && p.paq ? p.paq : '';
   if (p.w && p.h) { $('tsTapaCw').value = p.w; $('tsTapaCh').value = p.h; }
   calcular();
 });
@@ -1162,7 +1167,7 @@ $('tsCantChips').addEventListener('click', e => { const b = e.target.closest('.c
 $('tsPapelSel').addEventListener('change', () => {
   const p = cat.papeles.find(x => x.id === $('tsPapelSel').value); if (!p) return;
   $('tsPapelNombre').value = p.nombre; $('tsGramaje').value = p.gramaje; $('tsPapelPrecio').value = String(p.precio).replace('.', ',');
-  $('tsPapelUnidad').value = p.unidad; papelMon = p.moneda;
+  $('tsPapelUnidad').value = p.unidad; papelMon = p.moneda; $('tsPapelPaq').value = p.unidad === 'paquete' && p.paq ? p.paq : '';
   if (p.w && p.h) { $('tsCw').value = p.w; $('tsCh').value = p.h; }
   calcular();
 });

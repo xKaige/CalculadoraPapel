@@ -126,7 +126,7 @@ function procesos(r, q, calc, x, extra) {
   const { E, pinza, calle } = calc, b = E.base, c = r.snapshot?.campos || {};
   const P = [], add = (p, d) => P.push([p, d]);
   const ej = E.pack ? 'cajas' : E.rev ? 'revistas' : 'ejemplares';
-  const hojaCompra = (pc, papel, compra, kilos) => `Pedir ${fmtN(pc)} hojas de ${papel || 'papel'}${compra?.w ? ` de ${cm(compra.w)} × ${cm(compra.h)} cm` : ''}${kilos ? ` (${fmt(kilos, 1)} kg)` : ''}.`;
+  const hojaCompra = (pc, papel, compra, kilos, paq, porPaq) => `Pedir ${paq ? `${fmtN(paq)} paquete${paq === 1 ? '' : 's'} de ${fmtN(porPaq)} hojas (se usan ${fmtN(pc)} hojas)` : `${fmtN(pc)} hojas`} de ${papel || 'papel'}${compra?.w ? ` de ${cm(compra.w)} × ${cm(compra.h)} cm` : ''}${kilos ? ` (${fmt(kilos, 1)} kg)` : ''}.`;
   const chapasDe = (cf, cd, misma) => misma ? Math.max(cf, cd) : cf + cd;
   const caras = (cf, cd, misma) => `${cf}/${cd}${cd > 0 ? (misma ? ' · tira y retira (misma chapa)' : ' · frente y dorso') : ''}`;
   const moldes = [];
@@ -142,8 +142,8 @@ function procesos(r, q, calc, x, extra) {
 
   if (E.rev) {
     const I = x?.interior, T = x?.tapa, tp = b.tapa;
-    if (I) add('Papel interior', hojaCompra(I.pc, b.papel.nombre, b.compra, I.kilos));
-    if (T && tp) add('Papel tapa', hojaCompra(T.pc, tp.papel.nombre, tp.compra, T.kilos));
+    if (I) add('Papel interior', hojaCompra(I.pc, b.papel.nombre, b.compra, I.kilos, I.paquetes, b.papel.porPaquete));
+    if (T && tp) add('Papel tapa', hojaCompra(T.pc, tp.papel.nombre, tp.compra, T.kilos, T.paquetes, tp.papel.porPaquete));
     const cortes = [];
     if (I && I.piezas > 1 && b.maq) cortes.push(`Interior: cortar las ${fmtN(I.pc)} hojas en ${I.piezas} → pliegos de ${cm(b.maq.w)} × ${cm(b.maq.h)} cm.`);
     if (T && T.piezas > 1 && tp.maq) cortes.push(`Tapa: cortar las ${fmtN(T.pc)} hojas en ${T.piezas} → pliegos de ${cm(tp.maq.w)} × ${cm(tp.maq.h)} cm.`);
@@ -156,7 +156,7 @@ function procesos(r, q, calc, x, extra) {
     if (x?.formas) add('Plegado y compaginado', `${x.formas.length} pliego${x.formas.length === 1 ? '' : 's'} por revista · ${fmtN(b.revista?.paginas)} páginas interiores${tp ? ' + tapa' : ''}.`);
     if (E.tw) add('Refile trilateral', `A medida final: ${mm(E.tw)} × ${mm(E.th)} mm.`);
   } else {
-    if (x) add('Papel', hojaCompra(x.pc, b.papel.nombre, b.compra, x.kilos));
+    if (x) add('Papel', hojaCompra(x.pc, b.papel.nombre, b.compra, x.kilos, x.paquetes, b.papel.porPaquete));
     if (x && x.piezas > 1 && b.maq) add('Corte del papel', `Cortar las ${fmtN(x.pc)} hojas en ${x.piezas} → ${fmtN(x.pc * x.piezas)} pliegos de ${cm(b.maq.w)} × ${cm(b.maq.h)} cm (se imprimen ${fmtN(x.pm)}). Ver dibujo.`);
     if (moldes.length) add('Moldes', `Pedir / verificar ${moldes.join(' y ')} antes de terminación.`);
     if (b.maq && E.tw) add('Preimpresión / CTP', `${E.porTroquel > 1 ? `${E.posesDibujo} sacabocado${E.posesDibujo === 1 ? '' : 's'} (${E.poses} cajas)` : `${E.poses} pose${E.poses === 1 ? '' : 's'}`} de ${mm(E.tw)} × ${mm(E.th)} mm en pliego de ${cm(b.maq.w)} × ${cm(b.maq.h)} cm · pinza ${fmt(pinza, 0)} mm${calle ? ` · calle ${mm(calle)} mm` : ''} · ${chapasDe(b.colF, b.colD, b.mismaChapa)} chapas.`);

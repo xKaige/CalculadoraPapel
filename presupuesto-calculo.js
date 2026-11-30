@@ -30,6 +30,20 @@ export function entraEnMaquina(pm, maq) {
   return Math.min(pm.w, pm.h) <= A + 1e-9 && Math.max(pm.w, pm.h) <= B + 1e-9;
 }
 
+// Costo del papel según cómo se compra: por kilo, por pliego de compra o por paquete cerrado.
+// Por paquete se pagan paquetes enteros. Devuelve cuántos paquetes (0 si no es por paquete).
+function lineaPapel(add, grupo, nombre, p, pc, kilos, precio, faltas) {
+  if (p.unidad === 'pliego') { add(grupo, nombre, `${pc} pl. de compra × ${fmt(precio)}`, pc * precio); return 0; }
+  if (p.unidad === 'paquete') {
+    const n = Math.floor(p.porPaquete || 0);
+    if (!(n > 0)) { faltas.paquete = true; add(grupo, nombre, `${pc} pl. de compra · faltan las hojas por paquete`, 0); return 0; }
+    const paq = Math.ceil(pc / n);
+    add(grupo, nombre, `${paq} paq. de ${n} hojas (${pc} pl. de compra) × ${fmt(precio)}`, paq * precio);
+    return paq;
+  }
+  add(grupo, nombre, `${fmt(kilos, 2)} kg × ${fmt(precio)}`, kilos * precio);
+  return 0;
+}
 const aPesos = (precio, moneda, dolar, faltas) => {
   if (!precio) return 0;
   if (moneda === 'USD') { if (dolar > 0) return precio * dolar; faltas.dolar = true; return 0; }
@@ -96,8 +110,7 @@ export function presupuestar(e) {
   // Papel
   const p = e.papel || {};
   const precioPapel = aPesos(p.precio || 0, p.moneda, e.dolar, faltas);
-  if (p.unidad === 'pliego') add('Papel', p.nombre || 'Papel', `${pc} pl. de compra × ${fmt(precioPapel)}`, pc * precioPapel);
-  else add('Papel', p.nombre || 'Papel', `${fmt(kilos, 2)} kg × ${fmt(precioPapel)}`, kilos * precioPapel);
+  r.paquetes = lineaPapel(add, 'Papel', p.nombre || 'Papel', p, pc, kilos, precioPapel, faltas);
 
   // Impresión
   const m = e.maquina || {};
@@ -235,8 +248,7 @@ export function presupuestarRevista(e) {
 
   const p = e.papel || {}, precioPapel = aPesos(p.precio || 0, p.moneda, e.dolar, faltas);
   const nomP = 'Papel interior' + (p.nombre ? ': ' + p.nombre : '');
-  if (p.unidad === 'pliego') add('Interior', nomP, `${pcI} pl. de compra × ${fmt(precioPapel)}`, pcI * precioPapel);
-  else add('Interior', nomP, `${fmt(kilosI, 2)} kg × ${fmt(precioPapel)}`, kilosI * precioPapel);
+  interior.paquetes = lineaPapel(add, 'Interior', nomP, p, pcI, kilosI, precioPapel, faltas);
   if (colF + colD) {
     const chapa = aPesos(m.chapa || 0, m.moneda, e.dolar, faltas), post = aPesos(m.postura || 0, m.moneda, e.dolar, faltas), mil = aPesos(m.millar || 0, m.moneda, e.dolar, faltas);
     add('Interior', 'Chapas', `${chapas} × ${fmt(chapa)}`, chapas * chapa);
@@ -251,7 +263,7 @@ export function presupuestarRevista(e) {
     const rt = presupuestar({ cant, poses: t.poses, colF: t.colF, colD: t.colD, mismaChapa: t.mismaChapa, papel: t.papel, compra: t.compra, corte: t.corte, maq: t.maq, maquina: t.maquina || m, demasia: d, dolar: e.dolar });
     Object.assign(faltas, rt.faltas);
     if (rt.ok) {
-      tapa = { pm: rt.pm, netos: rt.netos, dem: rt.dem, pc: rt.pc, piezas: rt.piezas, kilos: rt.kilos, poses: rt.poses };
+      tapa = { pm: rt.pm, netos: rt.netos, dem: rt.dem, pc: rt.pc, piezas: rt.piezas, kilos: rt.kilos, poses: rt.poses, paquetes: rt.paquetes };
       for (const l of rt.lineas) add('Tapa', l.grupo === 'Papel' ? 'Papel tapa' + (t.papel?.nombre ? ': ' + t.papel.nombre : '') : l.nombre, l.detalle, l.sub);
     } else r.tapaFalta = true;
   }
