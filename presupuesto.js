@@ -1314,8 +1314,7 @@ const sinTl = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLo
 const COLS = [
   { k: 'numero', t: 'N°', v: r => r.numero || 0 },
   { k: 'fecha', t: 'Fecha', v: r => r.fecha || '', cls: 'c-fecha' },
-  { k: 'cliente', t: 'Cliente', v: r => sinTl(r.cliente) },
-  { k: 'trabajo', t: 'Trabajo', v: r => sinTl(r.trabajo), cls: 'c-trab' },
+  { k: 'cliente', t: 'Cliente · trabajo', v: r => sinTl(r.cliente) + ' ' + sinTl(r.trabajo) },
   { k: 'cant', t: 'Cantidad', v: r => r.resumen?.[0]?.cant || 0, cls: 'r c-cant' },
   { k: 'total', t: 'Total', v: r => r.resumen?.[0]?.total || 0, cls: 'r' },
   { k: 'estado', t: 'Estado', v: r => ESTADOS.indexOf(r.estado || 'Pendiente'), cls: 'c-est' },
@@ -1346,14 +1345,13 @@ function pintarLista() {
   const c = COLS.find(x => x.k === orden.k) || COLS[0];
   l.sort((a, b) => { const x = c.v(a), y = c.v(b); return ((x < y ? -1 : x > y ? 1 : 0) * orden.dir) || ((b.numero || 0) - (a.numero || 0)); });
   if (pidiendo || borrando) expandido = pidiendo || borrando;
-  $('tsLista').innerHTML = `<table class="ts-tabla"><thead><tr>${COLS.map(x => `<th class="${x.cls || ''}"><button type="button" data-orden="${x.k}">${x.t}${orden.k === x.k ? (orden.dir < 0 ? ' ▾' : ' ▴') : ''}</button></th>`).join('')}</tr></thead><tbody>
+  $('tsLista').innerHTML = `<table class="ts-tabla ts-tabla-pres"><thead><tr>${COLS.map(x => `<th class="${x.cls || ''}"><button type="button" data-orden="${x.k}">${x.t}${orden.k === x.k ? (orden.dir < 0 ? ' ▾' : ' ▴') : ''}</button></th>`).join('')}</tr></thead><tbody>
     ${l.map(r => {
       const p = r.resumen?.[0], est = r.estado || 'Pendiente', ab = expandido === r.id;
       return `<tr class="tsr${ab ? ' ab' : ''}${abierto === r.id ? ' editando' : ''}" data-id="${r.id}" tabindex="0" aria-expanded="${ab}">
         <td class="mono">${esc(r.numero)}</td>
         <td class="mono c-fecha">${esc(fechaTxt(r.fecha).slice(0, 5))}</td>
-        <td class="c-cli"><b>${esc(r.cliente || 'Sin cliente')}</b>${abierto === r.id ? ' <small class="tsr-ed">abierto arriba</small>' : ''}${avisoDolar(r) ? ' <small class="tsr-dol" title="El dólar subió desde que se hizo">US$ ↑</small>' : ''}<small class="tsr-sub"><span class="tsr-sub-est"><span class="tsr-est-m ${claseEstado(est)}">${est}</span> · </span>${esc([fechaTxt(r.fecha), r.trabajo].filter(Boolean).join(' · '))}</small></td>
-        <td class="c-trab">${esc(r.trabajo || '')}${r.tipo === 'revista' ? ' <small>(editorial)</small>' : r.tipo === 'pack' ? ' <small>(packaging)</small>' : ''}</td>
+        <td class="c-cli"><div class="tsr-l1"><b title="${esc(r.cliente || '')}">${esc(r.cliente || 'Sin cliente')}</b>${abierto === r.id ? '<small class="tsr-ed">abierto arriba</small>' : ''}${avisoDolar(r) ? '<small class="tsr-dol" title="El dólar subió desde que se hizo">US$ ↑</small>' : ''}</div>${(() => { const tp = r.tipo === 'revista' ? 'editorial' : r.tipo === 'pack' ? 'packaging' : ''; return r.trabajo || tp ? `<span class="tsr-trab" title="${esc([r.trabajo, tp && '(' + tp + ')'].filter(Boolean).join(' '))}">${esc(r.trabajo || '')}${tp ? ` <small>(${tp})</small>` : ''}</span>` : ''; })()}<small class="tsr-sub"><span class="tsr-sub-est"><span class="tsr-est-m ${claseEstado(est)}">${est}</span> · </span>${esc(fechaTxt(r.fecha))}</small></td>
         <td class="mono r c-cant">${p ? fmt(p.cant, 0) + ' ej.' : '—'}${(r.resumen || []).length > 1 ? ` <small>+${r.resumen.length - 1}</small>` : ''}</td>
         <td class="mono r">${p ? '$ ' + fmt(p.total, 0) : '—'}</td>
         <td class="c-est"><span class="tsr-est ${claseEstado(est)}">${est}</span></td>

@@ -374,6 +374,14 @@
   .tsr-ed { color: var(--accent) !important; border: 1px solid var(--accent); border-radius: 999px; padding: 0 6px; margin-left: 4px; }
   .tsr-dol { color: var(--pinza) !important; margin-left: 4px; }
   .tsr-sub, .tsr-sub-est { display: none; }
+  /* Presupuestos: cliente arriba y trabajo abajo, en la misma columna (más lugar para los dos) */
+  .ts-tabla-pres td.c-cli { width: 72%; }
+  .tsr-l1 { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  /* nada se corta: si no entra en una línea, baja a la siguiente */
+  .tsr-l1 > b { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+  .tsr-l1 > small { flex-shrink: 0; margin-left: 0 !important; }
+  .tsr-trab { display: block; margin-top: 1px; color: var(--muted); font-size: .82rem; white-space: normal; overflow-wrap: anywhere; }
+  .ts-tabla-pres td.c-cli { white-space: normal; padding-top: 7px; padding-bottom: 7px; }
   .tsr-est { display: inline-block; min-width: 84px; text-align: center; font-size: .74rem; border: 1px solid currentColor; border-radius: 999px; padding: 1px 9px; color: var(--muted); }
   .ts-tabla th.c-est { width: 104px; }
   .tsr-est.aprobado, .tsr-est.entregado { color: var(--accent); } .tsr-est.rechazado { color: var(--rot); } .tsr-est.en-proceso { color: var(--pinza); } .tsr-est.finalizado { color: var(--fin); } .tsr-est.pendiente.pl { color: var(--pinza); }
@@ -391,8 +399,10 @@
     .ts-tabla td.c-cli { width: 100%; }
     .tsr-sub { display: block; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   }
+  @container (max-width: 760px) { .ts-tabla-pres .tsr-sub { display: none; } }
   @container (max-width: 600px) {
     .ts-tabla .c-fecha, .ts-tabla .c-cant { display: none; }
+    .ts-tabla-pres .tsr-sub { display: block; }
   }
   @container (max-width: 470px) {
     .ts-tabla .c-est { display: none; }
