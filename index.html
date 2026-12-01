@@ -297,7 +297,17 @@
   .btn-google { display: inline-flex; align-items: center; gap: 8px; }
   .btn-google svg { width: 16px; height: 16px; flex: 0 0 auto; }
   .btn.small { padding: 6px 10px; font-size: .8rem; }
-  @media (max-width: 420px) { .cuenta .nombre { display: none; } }
+  /* Celular: título y cuenta en la primera fila, la descripción abajo a todo el ancho */
+  @media (max-width: 640px) {
+    .top { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 10px; }
+    .top > div:first-child { display: contents; }
+    .top h1 { grid-column: 1; grid-row: 1; margin: 0; }
+    .top p { grid-column: 1 / -1; grid-row: 2; margin: 6px 0 16px; }
+    .cuenta { grid-column: 2; grid-row: 1; justify-content: flex-end; flex-wrap: wrap; gap: 6px; margin: 0; min-width: 0; }
+    .cuenta .nombre { display: none; }
+    .cuenta img { width: 28px; height: 28px; }
+    .btn-taller { max-width: 9.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
 
   /* ---------- Planilla ---------- */
   .aviso { background: var(--bg); border: 1px dashed var(--line); border-radius: 10px; padding: 16px; text-align: center; color: var(--muted); display: flex; flex-direction: column; gap: 12px; align-items: center; }
