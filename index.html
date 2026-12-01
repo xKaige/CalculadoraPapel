@@ -638,6 +638,12 @@
     <button type="button" class="btn small" onclick="location.reload()">Recargar</button>
     <button type="button" class="btn small" onclick="document.getElementById('errorBar').hidden = true">✕</button>
   </div>
+  <div class="error-bar login-ayuda" id="loginAyuda" hidden role="alert">
+    <span id="loginAyudaTxt"></span>
+    <button type="button" class="btn small primary" id="loginReintentar">Probar de nuevo</button>
+    <button type="button" class="btn small" id="loginPestana">Ingresar en esta pestaña</button>
+    <button type="button" class="btn small" onclick="document.getElementById('loginAyuda').hidden = true" aria-label="Cerrar">✕</button>
+  </div>
   <header class="top">
     <div>
       <h1>Pliego</h1>
@@ -1835,25 +1841,40 @@
   window.pliegoUsarEspacio = modo => { const u = window.pliegoFB.cuenta; if (!u) return; localStorage.setItem('pliego-espacio-' + u.uid, modo); publicarSesion(u); };
 
   // ----- Login / logout -----
+  // Ingreso con Google: primero con la ventanita (popup). Si Chrome la bloquea, se avisa arriba de todo
+  // (antes se pasaba solo al modo "en esta pestaña", que Chrome suele romper y parecía que no hacía nada).
+  const proveedor = () => { const p = new fb.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return p; };
+  function ayudaLogin(html, conPestana = true) {
+    $('loginAyudaTxt').innerHTML = html; $('loginPestana').hidden = !conPestana; $('loginAyuda').hidden = false;
+    $('loginAyuda').scrollIntoView({ block: 'nearest' });
+  }
   async function ingresar() {
-    const prov = new fb.GoogleAuthProvider();
-    prov.setCustomParameters({ prompt: 'select_account' });
-    try { await fb.signInWithPopup(auth, prov); }
+    $('loginAyuda').hidden = true;
+    try { await fb.signInWithPopup(auth, proveedor()); }
     catch (e) {
-      if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/cancelled-popup-request'].includes(e.code)) {
-        await fb.signInWithRedirect(auth, prov);
-      } else if (e.code !== 'auth/popup-closed-by-user') {
-        alertaLogin(e);
-      }
+      if (e.code === 'auth/popup-blocked')
+        ayudaLogin('<b>Chrome bloqueó la ventanita de Google.</b> Tocá el ícono de ventana bloqueada a la derecha de la barra de direcciones, elegí <b>Permitir siempre</b> y tocá <b>Probar de nuevo</b>.');
+      else if (e.code === 'auth/operation-not-supported-in-this-environment') ingresarEnPestana();
+      else if (!['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(e.code)) alertaLogin(e);
     }
   }
+  function ingresarEnPestana() { sessionStorage.setItem('pliego-redirect', '1'); fb.signInWithRedirect(auth, proveedor()); }
   function alertaLogin(e) {
     const msg = e.code === 'auth/unauthorized-domain'
       ? 'Este dominio no está autorizado en Firebase. Agregalo en Authentication → Settings → Authorized domains.'
       : 'No se pudo ingresar (' + (e.code || e.message) + ').';
-    aviso('<b>' + esc(msg) + '</b>');
+    ayudaLogin('<b>' + esc(msg) + '</b>');
   }
   fb.getRedirectResult(auth).catch(alertaLogin);
+  // Volvimos de Google "en esta pestaña" pero no quedó la sesión: el navegador bloqueó los datos de Google
+  window.addEventListener('pliego-auth', () => {
+    if (window.pliegoFB.cuenta) $('loginAyuda').hidden = true;
+    if (!sessionStorage.getItem('pliego-redirect')) return;
+    sessionStorage.removeItem('pliego-redirect');
+    if (!window.pliegoFB.cuenta) ayudaLogin('<b>No se pudo completar el ingreso en esta pestaña</b> (el navegador bloquea los datos de Google para este sitio). Tocá <b>Probar de nuevo</b> para ingresar con la ventanita; si Chrome la bloquea, permitila con el ícono de la derecha de la barra de direcciones.', false);
+  });
+  $('loginReintentar').addEventListener('click', ingresar);
+  $('loginPestana').addEventListener('click', ingresarEnPestana);
   $('btnLogin').addEventListener('click', ingresar);
   $('btnLogin2').addEventListener('click', ingresar);
   $('btnSalir').addEventListener('click', () => fb.signOut(auth));
