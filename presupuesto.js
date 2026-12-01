@@ -1674,7 +1674,8 @@ window.addEventListener('pliego-auth', () => conectar(window.pliegoFB));
 if (window.pliegoFB) conectar(window.pliegoFB);
 
 // ---------- Cliente de la agenda ----------
-const sinTc = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+// (declarada como function para que exista desde el arranque: conectar() la puede usar antes de llegar acá)
+function sinTc(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
 function clienteActual() { const n = sinTc($('tsCliente').value); return n ? clientes.find(c => sinTc(c.nombre) === n) || null : null; }
 function datosCliente(c) { return c ? ['cuit', 'iva', 'contacto', 'telefono', 'email', 'direccion', 'localidad'].reduce((o, k) => (c[k] ? { ...o, [k]: c[k] } : o), {}) : null; }
 function pintarCliente() {

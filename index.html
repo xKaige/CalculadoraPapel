@@ -1816,7 +1816,8 @@
     const cache = 'pliego-compartido-' + u.uid;
     let comp = null;
     try {
-      const d = await fb.getDoc(fb.doc(db, 'compartidos', mailDe(u)));
+      // con tope de tiempo: si la red tarda, se entra igual (con lo último que se sabía)
+      const d = await Promise.race([fb.getDoc(fb.doc(db, 'compartidos', mailDe(u))), new Promise((_, no) => setTimeout(() => no(new Error('tiempo')), 4000))]);
       comp = d.exists() && d.data().owner && d.data().owner !== u.uid ? { owner: d.data().owner, nombre: d.data().nombre || '' } : null;
       localStorage.setItem(cache, JSON.stringify(comp));
     } catch (e) { try { comp = JSON.parse(localStorage.getItem(cache) || 'null'); } catch (_) {} }
@@ -1826,7 +1827,7 @@
     return u;
   }
   async function publicarSesion(u) {
-    window.pliegoFB.user = await resolverEspacio(u);
+    try { window.pliegoFB.user = await resolverEspacio(u); } catch (e) { console.error('espacio', e); window.pliegoFB.user = u; }
     window.pliegoFB.listo = true;
     window.dispatchEvent(new Event('pliego-auth'));
   }
