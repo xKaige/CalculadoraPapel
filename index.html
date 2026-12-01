@@ -673,10 +673,10 @@
   <!-- Para sumar una herramienta nueva: agregá un botón acá con data-tool="id"
        y una <section class="tool" id="id"> abajo. -->
   <nav class="tabs" role="tablist">
-    <button class="tab" role="tab" data-tool="peso-papel" aria-selected="true">Peso de papel</button>
+    <button class="tab" role="tab" data-tool="presupuesto" aria-selected="true">Presupuesto</button>
     <button class="tab" role="tab" data-tool="planilla" aria-selected="false">Planilla de pedidos</button>
+    <button class="tab" role="tab" data-tool="peso-papel" aria-selected="false">Peso de papel</button>
     <button class="tab" role="tab" data-tool="clientes" aria-selected="false">Clientes</button>
-    <button class="tab" role="tab" data-tool="presupuesto" aria-selected="false">Presupuesto</button>
     <button class="tab" role="tab" data-tool="produccion" aria-selected="false">Producción</button>
     <button class="tab" role="tab" data-tool="comparar" aria-selected="false">Comparar</button>
     <button class="tab" role="tab" data-tool="poses" aria-selected="false">Poses por pliego</button>
@@ -1176,6 +1176,7 @@
     const ultima = localStorage.getItem('pliego-pestana');
     const t = ultima && document.querySelector(`.tab[data-tool="${ultima}"]`);
     if (t && !t.disabled) t.click();
+    else document.querySelector('.tab[data-tool="presupuesto"]').click();   // la principal
   } catch (e) {}
 
   // ---------- Utilidades ----------
