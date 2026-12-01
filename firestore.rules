@@ -1,9 +1,28 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Cada usuario solo puede leer y escribir dentro de su propia carpeta: usuarios/{su uid}/...
+    function mail() { return request.auth.token.email.lower(); }
+
+    // Datos de cada cuenta: usuarios/{uid}/...
+    // Los puede usar el dueño y las personas que el dueño agregó en "Taller compartido".
     match /usuarios/{uid}/{documento=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read, write: if request.auth != null && (
+        request.auth.uid == uid ||
+        exists(/databases/$(database)/documents/espacios/$(uid)/miembros/$(mail()))
+      );
+    }
+
+    // Lista de personas con acceso: solo el dueño la cambia; cada invitado puede ver su propia entrada.
+    match /espacios/{uid}/miembros/{m} {
+      allow read: if request.auth != null && (request.auth.uid == uid || mail() == m);
+      allow write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Índice por mail para que el invitado sepa de quién son los datos que puede ver.
+    match /compartidos/{m} {
+      allow read: if request.auth != null && (mail() == m || resource.data.owner == request.auth.uid);
+      allow create: if request.auth != null && request.resource.data.owner == request.auth.uid;
+      allow update, delete: if request.auth != null && resource.data.owner == request.auth.uid;
     }
   }
 }

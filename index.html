@@ -258,6 +258,13 @@
   .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
   .top > div { min-width: 0; }
   .cuenta { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+  .btn-taller.compartido { border-color: var(--accent); color: var(--accent); }
+  .tl-dlg { width: min(520px, calc(100% - 20px)); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--ink); padding: 18px; }
+  .tl-dlg::backdrop { background: rgba(0,0,0,.55); }
+  .tl-dlg h2 { margin: 0 0 6px; }
+  .tl-dlg .tl-sec { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
+  .tl-mail { display: flex; align-items: center; gap: 8px; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: .88rem; overflow-wrap: anywhere; }
+  .tl-add { display: flex; gap: 8px; margin-top: 8px; } .tl-add input { flex: 1; min-width: 0; padding-right: 12px; }
   .cuenta img { width: 30px; height: 30px; border-radius: 50%; display: block; }
   .cuenta .nombre { font-size: .82rem; color: var(--muted); max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ts-ajuste { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 18px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); margin-bottom: 6px; }
@@ -635,6 +642,7 @@
       </button>
       <span class="nombre" id="cuentaNombre"></span>
       <img id="cuentaFoto" alt="" hidden referrerpolicy="no-referrer">
+      <button type="button" class="btn small btn-taller" id="btnTaller" hidden title="Compartir los datos con el taller">Taller</button>
       <button type="button" class="btn small" id="btnSalir" hidden>Salir</button>
     </div>
   </header>
@@ -1787,8 +1795,31 @@
 
   // Puente para módulos externos (presupuesto.js)
   // listo = Google ya confirmó si hay sesión o no (antes de eso no hay que mostrar "Ingresá con Google")
-  window.pliegoFB = { fb, db, auth, user: null, listo: false };
-  fb.onAuthStateChanged(auth, u => { window.pliegoFB.user = u; window.pliegoFB.listo = true; window.dispatchEvent(new Event('pliego-auth')); });
+  // user = la cuenta cuyos datos se usan (la propia o la del taller compartido); cuenta = quién inició sesión
+  window.pliegoFB = { fb, db, auth, user: null, cuenta: null, compartido: null, listo: false };
+  const mailDe = u => String(u?.email || '').trim().toLowerCase();
+  async function resolverEspacio(u) {
+    window.pliegoFB.cuenta = u; window.pliegoFB.compartido = null;
+    if (!u) return null;
+    const cache = 'pliego-compartido-' + u.uid;
+    let comp = null;
+    try {
+      const d = await fb.getDoc(fb.doc(db, 'compartidos', mailDe(u)));
+      comp = d.exists() && d.data().owner && d.data().owner !== u.uid ? { owner: d.data().owner, nombre: d.data().nombre || '' } : null;
+      localStorage.setItem(cache, JSON.stringify(comp));
+    } catch (e) { try { comp = JSON.parse(localStorage.getItem(cache) || 'null'); } catch (_) {} }
+    window.pliegoFB.compartido = comp;
+    if (comp && localStorage.getItem('pliego-espacio-' + u.uid) !== 'propio')
+      return Object.create(u, { uid: { value: comp.owner, enumerable: true } });   // mismos datos de la cuenta, pero leyendo la carpeta del taller
+    return u;
+  }
+  async function publicarSesion(u) {
+    window.pliegoFB.user = await resolverEspacio(u);
+    window.pliegoFB.listo = true;
+    window.dispatchEvent(new Event('pliego-auth'));
+  }
+  fb.onAuthStateChanged(auth, u => publicarSesion(u));
+  window.pliegoUsarEspacio = modo => { const u = window.pliegoFB.cuenta; if (!u) return; localStorage.setItem('pliego-espacio-' + u.uid, modo); publicarSesion(u); };
 
   // ----- Login / logout -----
   async function ingresar() {
@@ -1818,7 +1849,8 @@
   let usuario = null, registros = [], dejarDeEscuchar = null, editando = null, borrando = null;
   const col = () => fb.collection(db, 'usuarios', usuario.uid, 'planilla');
 
-  fb.onAuthStateChanged(auth, u => {
+  window.addEventListener('pliego-auth', () => {
+    const u = window.pliegoFB.user;
     usuario = u;
     $('btnLogin').hidden = !!u;
     $('btnSalir').hidden = !u;
@@ -2078,10 +2110,80 @@
   limpiarForm();
   aplicarPendiente();
 
+  // ================= Taller compartido =================
+  // El dueño invita mails; quien entra con un mail invitado ve y edita los mismos datos.
+  let tlDlg = null, dejarMiembros = null, miembros = [];
+  const tlMsg = t => { const m = tlDlg?.querySelector('#tlMsg'); if (m) m.textContent = t; };
+  function pintarTaller() {
+    if (!tlDlg) return;
+    const F = window.pliegoFB, u = F.cuenta, comp = F.compartido, enTaller = comp && F.user && F.user.uid === comp.owner;
+    const propio = `
+      <div class="tl-sec">
+        <h3 class="sec" style="margin:0 0 4px">Compartir mis datos</h3>
+        <p class="estado">Las personas que agregues ven y editan tus presupuestos, pedidos, producción, clientes y configuración, cada una con su propia cuenta de Google.</p>
+        <div id="tlLista">${miembros.length ? miembros.map(m => `<div class="tl-mail"><span>${esc(m)}</span><button type="button" class="btn small" data-quitar="${esc(m)}">Quitar</button></div>`).join('') : '<p class="estado">Todavía no compartiste con nadie.</p>'}</div>
+        <form class="tl-add" id="tlForm"><input id="tlMail" type="email" placeholder="mail de Google de tu compañero" autocomplete="off" required><button type="submit" class="btn primary small">Agregar</button></form>
+      </div>`;
+    tlDlg.querySelector('#tlCuerpo').innerHTML = comp ? `
+      <p class="estado">${esc(comp.nombre || 'Una cuenta')} compartió sus datos con vos (${esc(mailDe(u))}).</p>
+      <div class="actions">${enTaller
+        ? `<span class="estado">Estás usando <b>los datos del taller</b>.</span><button type="button" class="btn small" data-espacio="propio">Usar mis datos propios</button>`
+        : `<span class="estado">Estás usando <b>tus datos propios</b>.</span><button type="button" class="btn primary small" data-espacio="taller">Usar los datos del taller</button>`}</div>
+      ${enTaller ? '' : propio}` : propio;
+  }
+  function escucharMiembros() {
+    if (dejarMiembros) { dejarMiembros(); dejarMiembros = null; }
+    miembros = [];
+    const u = window.pliegoFB.cuenta; if (!u) return;
+    dejarMiembros = fb.onSnapshot(fb.collection(db, 'espacios', u.uid, 'miembros'), snap => {
+      miembros = snap.docs.map(d => d.id).sort(); pintarTaller();
+    }, () => {});
+  }
+  function botonTaller() {
+    const F = window.pliegoFB, b = $('btnTaller'), comp = F.compartido, enTaller = comp && F.user && F.user.uid === comp.owner;
+    b.hidden = !F.cuenta;
+    b.classList.toggle('compartido', !!enTaller);
+    b.textContent = enTaller ? 'Taller: ' + (comp.nombre || 'compartido').split(' ')[0] : 'Taller';
+    b.title = enTaller ? 'Estás viendo los datos compartidos de ' + (comp.nombre || 'otra cuenta') : 'Compartir los datos con el taller';
+  }
+  window.addEventListener('pliego-auth', () => { botonTaller(); escucharMiembros(); pintarTaller(); });
+  $('btnTaller').addEventListener('click', () => {
+    if (!tlDlg) {
+      tlDlg = document.createElement('dialog'); tlDlg.className = 'tl-dlg';
+      tlDlg.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 class="sec">Taller compartido</h2><button type="button" class="btn small" data-cerrar aria-label="Cerrar">✕</button></div><div id="tlCuerpo"></div><p class="estado" id="tlMsg" aria-live="polite"></p>`;
+      document.body.appendChild(tlDlg);
+      tlDlg.addEventListener('click', async e => {
+        if (e.target === tlDlg || e.target.closest('[data-cerrar]')) { tlDlg.close(); return; }
+        const q = e.target.closest('[data-quitar]'), es = e.target.closest('[data-espacio]'), u = window.pliegoFB.cuenta;
+        if (es) { window.pliegoUsarEspacio(es.dataset.espacio === 'propio' ? 'propio' : 'taller'); tlMsg(es.dataset.espacio === 'propio' ? 'Ahora estás usando tus datos propios.' : 'Ahora estás usando los datos del taller.'); return; }
+        if (q && u) {
+          const m = q.dataset.quitar;
+          try { await fb.deleteDoc(fb.doc(db, 'espacios', u.uid, 'miembros', m)); await fb.deleteDoc(fb.doc(db, 'compartidos', m)).catch(() => {}); tlMsg(m + ' ya no ve tus datos.'); }
+          catch (err) { tlMsg('No se pudo quitar: ' + (err.code || err.message)); }
+        }
+      });
+      tlDlg.addEventListener('submit', async e => {
+        e.preventDefault();
+        const u = window.pliegoFB.cuenta, m = tlDlg.querySelector('#tlMail').value.trim().toLowerCase();
+        if (!u || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)) { tlMsg('Escribí un mail válido.'); return; }
+        if (m === mailDe(u)) { tlMsg('Ese es tu propio mail.'); return; }
+        try {
+          await fb.setDoc(fb.doc(db, 'espacios', u.uid, 'miembros', m), { agregado: fb.serverTimestamp() });
+          await fb.setDoc(fb.doc(db, 'compartidos', m), { owner: u.uid, nombre: u.displayName || mailDe(u), agregado: fb.serverTimestamp() });
+          tlMsg(`Listo: cuando ${m} entre con Google va a ver tus datos.`);
+        } catch (err) {
+          tlMsg(err.code === 'permission-denied' ? 'Firebase no dejó guardar: falta publicar las reglas nuevas (firestore.rules).' : 'No se pudo agregar: ' + (err.code || err.message));
+        }
+      });
+    }
+    pintarTaller(); tlMsg(''); tlDlg.showModal();
+  });
+
   // ================= Historial de horas =================
   let horasReg = [], dejarHoras = null, horasBorrando = null;
   const colH = () => fb.collection(db, 'usuarios', usuario.uid, 'horas');
-  fb.onAuthStateChanged(auth, u => {
+  window.addEventListener('pliego-auth', () => {
+    const u = window.pliegoFB.user;
     if (dejarHoras) { dejarHoras(); dejarHoras = null; }
     horasReg = []; horasBorrando = null;
     $('hoRegAviso').hidden = !!u; $('hoRegApp').hidden = !u;

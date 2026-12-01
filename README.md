@@ -26,3 +26,10 @@ Cada vez que cambies algo, subí el número de `VERSION` en `sw.js` (por ejemplo
 7. Subí el cambio (y aumentá `VERSION` en `sw.js`).
 
 Los datos quedan en `usuarios/{uid}/planilla`. Las reglas impiden que un usuario lea o modifique los de otro.
+
+## Taller compartido (varias personas, mismos datos)
+
+1. Publicá las reglas nuevas: Firebase → **Firestore Database** → **Reglas** → pegá el contenido de `firestore.rules` → **Publicar**.
+2. El dueño de los datos entra con su cuenta y toca **Taller** (arriba, al lado de Salir) → escribe el mail de Google de su compañero → **Agregar**.
+3. El compañero entra con su propia cuenta: ve y edita los mismos presupuestos, pedidos, producción, clientes y configuración, en vivo.
+   Desde **Taller** puede volver a sus datos propios cuando quiera. El dueño puede quitarle el acceso desde la misma ventana.
