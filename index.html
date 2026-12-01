@@ -399,6 +399,8 @@
   .tsr-det .ts-dolar { grid-column: auto; grid-row: auto; }
   .tsr-acc { display: flex; gap: 6px; align-items: center; margin-top: 0 !important; justify-content: flex-end; flex-wrap: wrap; }
   .tsr-est-m { color: var(--muted); } .tsr-est-m.aprobado, .tsr-est-m.entregado { color: var(--accent); } .tsr-est-m.rechazado { color: var(--rot); } .tsr-est-m.en-proceso { color: var(--pinza); } .tsr-est-m.finalizado { color: var(--fin); } .tsr-est-m.pendiente.pl { color: var(--pinza); }
+  .tsr-papel { font-size: .78rem; border: 1px solid currentColor; border-radius: 999px; padding: 2px 10px; }
+  .tsr-papel.falta { color: var(--pinza); } .tsr-papel.pedido { color: var(--fin); } .tsr-papel.ok { color: var(--accent); }
   .tsr-acc .ts-estado-sel, .tsr-acc .pl-etapa-sel { width: 120px; margin-right: auto; padding: 4px 8px; font-size: .78rem; }
   /* según el ancho disponible se van ocultando columnas (y su dato pasa a la línea chica debajo del nombre) */
   @container (max-width: 760px) {
@@ -1932,6 +1934,13 @@
     { k: 'etapa', t: 'Etapa', v: r => ETAPAS.indexOf(etapaDe(r)), cls: 'c-est' },
   ];
   let plOrden = { k: 'fecha', dir: -1 }, plAbierto = null;
+  // Desde Presupuestos: "Ver en Pedidos" abre la planilla con ese pedido desplegado
+  window.pliegoVerPedido = id => {
+    filtroEtapa = ''; $('plBuscar').value = ''; plAbierto = id; borrando = null;
+    document.querySelector('.tab[data-tool="planilla"]')?.click();
+    pintar();
+    requestAnimationFrame(() => $('plLista').querySelector(`tr.tsr[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+  };
 
   function limpiarForm() {
     $('plForm').reset(); $('plFecha').value = hoy(); $('plKilosInfo').textContent = ''; $('plPackInfo').textContent = ''; ponerEtapaForm('Pendiente');

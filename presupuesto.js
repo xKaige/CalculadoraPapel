@@ -1319,12 +1319,32 @@ const COLS = [
   { k: 'total', t: 'Total', v: r => r.resumen?.[0]?.total || 0, cls: 'r' },
   { k: 'estado', t: 'Estado', v: r => ESTADOS.indexOf(r.estado || 'Pendiente'), cls: 'c-est' },
 ];
+// Papel del presupuesto según la Planilla de pedidos (registros con presupuestoId = este presupuesto)
+const ETAPA_PAPEL = { Pendiente: ['cargado, falta pedirlo', 'falta'], Pedido: ['pedido', 'pedido'], Entregado: ['en el taller ✓', 'ok'] };
+function papelDelPresupuesto(r) {
+  const regs = pedidos.filter(p => p.presupuestoId === r.id);
+  if (!regs.length) return null;
+  const et = p => ETAPA_PAPEL[p.etapa] ? p.etapa : 'Entregado';
+  const orden = ['Pendiente', 'Pedido', 'Entregado'];
+  const peor = regs.map(et).sort((a, b) => orden.indexOf(a) - orden.indexOf(b))[0];
+  const partes = regs.map(p => {
+    const [t] = ETAPA_PAPEL[et(p)];
+    const quien = p.parte === 'tapa' ? 'Tapa: ' : p.parte === 'interior' ? 'Interior: ' : '';
+    return quien + t + (et(p) === 'Pedido' && p.fecha ? ` el ${fechaTxt(p.fecha).slice(0, 5)}` : '') + (p.proveedor ? ` · ${p.proveedor}` : '');
+  });
+  return { regs, cls: ETAPA_PAPEL[peor][1], txt: partes.join(' · ') };
+}
+function botonPapel(r) {
+  const pa = papelDelPresupuesto(r);
+  if (!pa) return '<button type="button" class="btn small" data-acc="pedido">Pedir papel</button>';
+  return `<span class="tsr-papel ${pa.cls}" title="Según la Planilla de pedidos">Papel: ${esc(pa.txt)}</span><button type="button" class="btn small" data-acc="ver-pedido" data-pid="${esc(pa.regs[0].id)}">Ver en Pedidos</button>`;
+}
 function detalleFila(r) {
   const acciones = pidiendo === r.id
     ? `<span class="estado">Pedir papel para:</span>${(r.resumen || []).map((x, i) => `<button type="button" class="btn small" data-acc="pedido-cant" data-i="${i}">${fmt(x.cant, 0)} ej.</button>`).join('')}<button type="button" class="btn small" data-acc="no">Cancelar</button>`
     : borrando === r.id
     ? `<span class="estado">¿Borrar el N° ${esc(r.numero)}?</span><button type="button" class="btn small danger" data-acc="si">Sí, borrar</button><button type="button" class="btn small" data-acc="no">No</button>`
-    : `<button type="button" class="btn small" data-acc="abrir">Abrir</button>${r.estado !== 'Rechazado' ? '<button type="button" class="btn small" data-acc="ot">Orden de trabajo</button>' : ''}${['Aprobado', 'En proceso'].includes(r.estado) ? '<button type="button" class="btn small" data-acc="pedido">Pedir papel</button>' : ''}<button type="button" class="btn small" data-acc="exportar" title="Descargar para importarlo en otra cuenta">Exportar</button><button type="button" class="btn small" data-acc="borrar">Borrar</button>`;
+    : `<button type="button" class="btn small" data-acc="abrir">Abrir</button>${r.estado !== 'Rechazado' ? '<button type="button" class="btn small" data-acc="ot">Orden de trabajo</button>' : ''}${['Aprobado', 'En proceso'].includes(r.estado) ? botonPapel(r) : ''}<button type="button" class="btn small" data-acc="exportar" title="Descargar para importarlo en otra cuenta">Exportar</button><button type="button" class="btn small" data-acc="borrar">Borrar</button>`;
   const info = [r.tipo === 'revista' ? `Revista${r.paginas ? ' ' + r.paginas + ' págs.' : ''}` : r.tipo === 'pack' ? 'Packaging' + (r.snapshot?.campos?.tsCajaTipo ? ': ' + esc(r.snapshot.campos.tsCajaTipo) : '') : '', r.papel ? 'Papel: ' + esc(r.papel) : '', r.compra && !/^0×0$/.test(r.compra) ? 'hoja ' + esc(r.compra) : ''].filter(Boolean).join(' · ');
   return `<tr class="tsr-det" data-id="${r.id}"><td colspan="${COLS.length}"><div class="tsr-det-in">
     <div class="ts-cants">${(r.resumen || []).map(x => `<span class="ts-cant"><span>${fmt(x.cant, 0)} ej.</span> <b>${pesos(x.total)}</b> <small>(${pesos(x.unitario)} c/u)</small></span>`).join('') || '<span class="ts-cant">—</span>'}</div>
@@ -1549,6 +1569,7 @@ $('tsLista').addEventListener('click', e => {
   else if (a === 'si') { borrando = null; if (abierto === id) abierto = null; FB.fb.deleteDoc(FB.fb.doc(col(), id)); msg('Presupuesto borrado.'); }
   else if (a === 'abrir') { abrirGuardado(r); }
   else if (a === 'exportar') { exportarPresupuesto(r); return; }
+  else if (a === 'ver-pedido') { window.pliegoVerPedido?.(e.target.closest('[data-pid]').dataset.pid); return; }
   else if (a === 'ot') { import('./orden-trabajo.js').then(m => m.abrirOrdenTrabajo(r)).catch(e => alert('No se pudo abrir la orden de trabajo: ' + (e.message || e))); return; }
   else if (a === 'act-dolar') { actualizarAlDolar(r); return; }
   else if (a === 'pedido' || a === 'pedido-cant') {
@@ -1627,6 +1648,7 @@ function conectar(fbInfo) {
   }, () => {});
   if (usuario) dejarPedidos = FB.fb.onSnapshot(FB.fb.collection(FB.db, 'usuarios', usuario.uid, 'planilla'), snap => {
     pedidos = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+    if (expandido) pintarLista();   // el estado del papel en el presupuesto desplegado
   }, () => {});
   if (dejarLista) { dejarLista(); dejarLista = null; }
   if (dejarViejos) { dejarViejos(); dejarViejos = null; }
