@@ -156,8 +156,9 @@ function cargarMio() {
   const c = r.snapshot?.campos || {}, n = v => numero(v);
   const kT = r.snapshot?.uTr === 'cm' ? 10 : 1;
   const med = (a, b, k) => a > 0 && b > 0 ? { a: Math.min(a, b) * k, b: Math.max(a, b) * k } : null;
-  const cw = n(c.tsCw), ch = n(c.tsCh);
-  const maq = pliegoMaquina(cw, ch, +c.tsCorte, { w: n(c.tsMw), h: n(c.tsMh) });
+  const kP = r.snapshot?.uPapel === 'mm' ? 0.1 : 1;   // medidas del papel guardadas en mm o cm
+  const cw = n(c.tsCw) * kP, ch = n(c.tsCh) * kP;
+  const maq = pliegoMaquina(cw, ch, +c.tsCorte, { w: n(c.tsMw) * kP, h: n(c.tsMh) * kP });
   mio.cliente = r.cliente; mio.trabajo = r.trabajo;
   mio.pliego = [med(cw, ch, 10), maq && med(maq.w, maq.h, 10)].filter(Boolean);   // compra o máquina
   mio.medida = med(n(c.tsTw), n(c.tsTh), kT);
