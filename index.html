@@ -94,7 +94,15 @@
     transition: background-color .2s ease, color .2s ease;
   }
   .tab:hover { color: var(--ink); background: var(--hover); }
-  .tab[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .tab[aria-selected="true"] { color: var(--accent); font-weight: 600; }
+  .tabs { position: relative; } .tab { position: relative; z-index: 1; }
+  .tab-ind { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 8px; background: var(--accent-soft); pointer-events: none; }
+  .tab-ind.anim { transition: transform .38s cubic-bezier(.3, .7, .2, 1), width .38s cubic-bezier(.3, .7, .2, 1); }
+  .tool.entra-der { animation: toolDer .34s cubic-bezier(.3, .7, .2, 1); }
+  .tool.entra-izq { animation: toolIzq .34s cubic-bezier(.3, .7, .2, 1); }
+  @keyframes toolDer { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
+  @keyframes toolIzq { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .tab-ind.anim { transition: none; } .tool.entra-der, .tool.entra-izq { animation: none; } }
   .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .tab:disabled { opacity: .5; cursor: default; }
   /* Compu: app más ancha para que todas las pestañas entren en una fila, sin scroll */
@@ -187,6 +195,8 @@
   .ts-sug-f .btn.small { padding: 3px 10px; font-size: .76rem; flex: none; }
   .ts-check-chico { font-size: .82rem; margin-top: 6px; color: var(--muted); }
   /* Colores especiales: plegable; adentro una fila por Pantone */
+  .res-importe { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .res-importe .big { font-size: 1.6rem; }
   .ts-pan { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
   .ts-pan > summary { cursor: pointer; font-size: .92rem; }
   .ts-pan-res { color: var(--muted); font-size: .85rem; }
@@ -745,6 +755,11 @@
         <label for="cantidad" id="cantidadLabel">Cantidad de hojas</label>
         <div class="field"><input id="cantidad" inputmode="decimal" placeholder="13000"><span class="unit" id="cantidadUnit">hojas</span></div>
       </div>
+
+      <div class="full">
+        <label for="precioKg">Precio del kilo <small class="estado">(opcional)</small></label>
+        <div class="field"><input id="precioKg" inputmode="decimal" placeholder="1,60"><button type="button" class="pr-cur" id="precioKgMon" data-cur="USD" title="Tocá para cambiar entre dólares y pesos">US$</button></div>
+      </div>
     </div>
 
     <div class="result" aria-live="polite">
@@ -756,6 +771,11 @@
         <dt>Superficie total</dt><dd id="resM2Total">—</dd>
       </dl>
       <div class="hint" id="hint" hidden></div>
+      <div class="res-importe" id="resImporte" hidden>
+        <div class="label">Importe del papel</div>
+        <div class="big" id="resImporteBig">—</div>
+        <div class="hint" id="resImporteInfo"></div>
+      </div>
     </div>
     <div class="actions">
       <button type="button" class="btn primary" id="pasarPedido" disabled>Pasar a planilla de pedidos</button>
@@ -1189,15 +1209,33 @@
     preparar();
   })();
 
-  // ---------- Pestañas ----------
-  document.querySelectorAll('.tab').forEach(tab => {
+  // ---------- Pestañas: el fondo verde se desliza hasta la elegida y la sección entra suave ----------
+  const barraTabs = document.querySelector('.tabs'), tabs = [...document.querySelectorAll('.tab')];
+  const indTab = document.createElement('span'); indTab.className = 'tab-ind'; barraTabs.prepend(indTab);
+  let tabIni = true;
+  const ubicarTab = animar => {
+    const t = tabs.find(x => x.getAttribute('aria-selected') === 'true'); if (!t || !t.offsetWidth) return;
+    indTab.classList.toggle('anim', animar);
+    indTab.style.width = t.offsetWidth + 'px'; indTab.style.height = t.offsetHeight + 'px';
+    indTab.style.transform = `translate(${t.offsetLeft}px, ${t.offsetTop}px)`;
+  };
+  new ResizeObserver(() => ubicarTab(false)).observe(barraTabs);
+  tabs.forEach(tab => {
     tab.addEventListener('click', () => {
       if (tab.disabled) return;
-      document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', t === tab));
+      const antes = tabs.findIndex(x => x.getAttribute('aria-selected') === 'true'), ahora = tabs.indexOf(tab);
+      tabs.forEach(t => t.setAttribute('aria-selected', t === tab));
       document.querySelectorAll('.tool').forEach(s => s.hidden = s.id !== tab.dataset.tool);
+      ubicarTab(!tabIni);
+      if (!tabIni && antes !== ahora) {
+        const sec = document.getElementById(tab.dataset.tool);
+        if (sec) { sec.classList.remove('entra-der', 'entra-izq'); void sec.offsetWidth; sec.classList.add(ahora > antes ? 'entra-der' : 'entra-izq'); }
+        tab.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+      }
       try { localStorage.setItem('pliego-pestana', tab.dataset.tool); } catch (e) {}
     });
   });
+  document.addEventListener('animationend', e => { if (e.target.classList?.contains('tool')) e.target.classList.remove('entra-der', 'entra-izq'); });
   // Al recargar (F5) se vuelve a la pestaña en la que estabas
   try {
     const ultima = localStorage.getItem('pliego-pestana');
@@ -1205,6 +1243,7 @@
     if (t && !t.disabled) t.click();
     else document.querySelector('.tab[data-tool="presupuesto"]').click();   // la principal
   } catch (e) {}
+  tabIni = false;
 
   // ---------- Utilidades ----------
   // Acepta "72,5" o "72.5" y separadores de miles tipo "13.000"
@@ -1268,8 +1307,24 @@
     $('pasarMsg').textContent = p ? `${p.formato} · ${p.material} · ${fmt(p.pliegos, 0)} hojas · ${fmt(p.kilos, 2)} kg` : 'Completá medida, gramaje y cantidad.';
   }
 
+  // Importe del papel según los kilos: precio por kilo en US$ (con el dólar oficial venta) o en pesos
+  let precioMon = localStorage.getItem('pliego-peso-mon') || 'USD';
+  const dolarOficial = () => { try { return JSON.parse(localStorage.getItem('dolar-bna-v1') || 'null')?.venta || 0; } catch (e) { return 0; } };
+  function pintarImporte(kilos) {
+    const box = $('resImporte'), pk = parseNum($('precioKg').value);
+    $('precioKgMon').textContent = precioMon === 'USD' ? 'US$' : '$'; $('precioKgMon').dataset.cur = precioMon;
+    $('precioKg').placeholder = precioMon === 'USD' ? '1,60' : '2.300';
+    if (!(pk > 0) || !(kilos > 0)) { box.hidden = true; return; }
+    box.hidden = false;
+    const d = dolarOficial(), ars = precioMon === 'USD' ? (d ? pk * d : 0) : pk;
+    const p2 = v => '$ ' + fmt(v, 2);
+    if (precioMon === 'USD' && !d) { $('resImporteBig').textContent = 'US$ ' + fmt(pk * kilos, 2); $('resImporteInfo').textContent = 'Sin cotización del dólar: no se puede pasar a pesos.'; return; }
+    $('resImporteBig').textContent = p2(ars * kilos);
+    $('resImporteInfo').textContent = `${fmt(kilos, 2)} kg × ${p2(ars)} el kilo` + (precioMon === 'USD' ? ` (US$ ${fmt(pk, 2)} × dólar oficial ${p2(d)} · US$ ${fmt(pk * kilos, 2)})` : '') + '.';
+  }
   function calcular() {
     listoParaPedido(null);
+    $('resImporte').hidden = true;
     const div = unidad === 'mm' ? 10 : 1;   // todo se calcula en cm
     const ancho = parseNum($('ancho').value) / div;
     const largo = parseNum($('largo').value) / div;
@@ -1302,6 +1357,7 @@
       const kilos = gHoja * cantidad / 1000;
       $('resBig').textContent = fmt(kilos, 2) + ' kg';
       $('resM2Total').textContent = fmt(m2Hoja * cantidad, 2) + ' m²';
+      pintarImporte(kilos);
       listoParaPedido({ formato: `${fmt(ancho, 1)}×${fmt(largo, 1)}`, material: `${fmt(gramaje, 1)} g`,
         pliegos: Math.round(cantidad), kilos: Math.round(kilos * 100) / 100 });
     } else {
@@ -1310,13 +1366,16 @@
       $('resBig').textContent = fmt(hojas, 0) + ' hojas';
       $('resM2Total').textContent = fmt(m2Hoja * hojasExactas, 2) + ' m²';
       hint.textContent = 'Valor exacto: ' + fmt(hojasExactas, 2) + ' hojas (se redondea hacia abajo).';
+      pintarImporte(cantidad);
       hint.hidden = false;
       listoParaPedido({ formato: `${fmt(ancho, 1)}×${fmt(largo, 1)}`, material: `${fmt(gramaje, 1)} g`,
         pliegos: hojas, kilos: Math.round(cantidad * 100) / 100 });
     }
   }
 
-  ['ancho', 'largo', 'gramaje', 'cantidad'].forEach(id => $(id).addEventListener('input', calcular));
+  ['ancho', 'largo', 'gramaje', 'cantidad', 'precioKg'].forEach(id => $(id).addEventListener('input', calcular));
+  $('precioKgMon').addEventListener('click', () => { precioMon = precioMon === 'USD' ? 'ARS' : 'USD'; localStorage.setItem('pliego-peso-mon', precioMon); pintarImporte(0); calcular(); });
+  window.addEventListener('dolar-actualizado', () => calcular());
   $('pasarPedido').addEventListener('click', () => {
     if (!pedidoActual) return;
     window.pedidoPendiente = { ...pedidoActual };
