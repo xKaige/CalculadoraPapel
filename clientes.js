@@ -11,7 +11,7 @@ const fechaTxt = f => f ? f.split('-').reverse().join('/') : '';
 const CAMPOS = ['nombre', 'cuit', 'iva', 'contacto', 'telefono', 'email', 'direccion', 'localidad', 'notas'];
 
 let FB = null, usuario = null, clientes = [], presupuestos = [], dejar = [];
-let editando = null, borrando = null, abiertos = new Set();
+let editando = null, borrando = null, abierto = null, verPres = false, clOrden = { k: 'nombre', dir: 1 };
 
 const sec = $('clientes');
 sec.innerHTML = `
@@ -38,7 +38,7 @@ sec.innerHTML = `
 
     <h2 class="sec">Mis clientes</h2>
     <div class="field"><input id="clBuscar" placeholder="Buscar por nombre, CUIT, contacto o localidad" style="padding-right:12px"></div>
-    <div class="pl-lista" id="clLista"></div>
+    <div class="ts-tabla-box" id="clLista"></div>
   </div>
 `;
 
@@ -70,51 +70,73 @@ $('clForm').addEventListener('submit', e => {
   limpiar();
 });
 $('clCancelar').addEventListener('click', () => { limpiar(); pintar(); });
-$('clBuscar').addEventListener('input', () => { window.Paginas.reset('clientes'); pintar(); });
+$('clBuscar').addEventListener('input', () => pintar());
 
 // Presupuestos de un cliente: por el vínculo guardado, o por el mismo nombre (para los anteriores)
 const presDe = c => presupuestos.filter(p => p.clienteId === c.id || (!p.clienteId && sinT(p.cliente) === sinT(c.nombre)));
 const pesos = v => '$ ' + fmtN(v, 2);
 
+// Lista compacta (como Presupuestos): una fila por cliente; al tocarla se despliega el detalle
+const ultimo = c => presDe(c).reduce((m, p) => (p.fecha || '') > m ? p.fecha : m, '');
+const CL_COLS = [
+  { k: 'nombre', t: 'Cliente', v: c => sinT(c.nombre) },
+  { k: 'tel', t: 'Teléfono', v: c => c.telefono || '', cls: 'c-trab' },
+  { k: 'ult', t: 'Último presup.', v: ultimo, cls: 'c-fecha' },
+  { k: 'n', t: 'Presup.', v: c => presDe(c).length, cls: 'r' },
+];
+function detalleCl(c) {
+  const ps = presDe(c);
+  const datos = [c.cuit && 'CUIT ' + esc(c.cuit), esc(c.iva), c.contacto && 'Contacto: ' + esc(c.contacto), esc(c.telefono), esc(c.email), esc([c.direccion, c.localidad].filter(Boolean).join(', '))].filter(Boolean).join(' · ');
+  const acc = borrando === c.id
+    ? `<span class="estado">¿Borrar este cliente? Sus presupuestos no se borran.</span><button type="button" class="btn small danger" data-acc="si">Sí, borrar</button><button type="button" class="btn small" data-acc="no">No</button>`
+    : `<button type="button" class="btn small" data-acc="ver">${verPres ? 'Ocultar presupuestos' : `Ver presupuestos (${ps.length})`}</button><button type="button" class="btn small" data-acc="nuevo-pres">Nuevo presupuesto</button><button type="button" class="btn small" data-acc="editar">Editar</button><button type="button" class="btn small" data-acc="borrar">Borrar</button>`;
+  return `<tr class="tsr-det" data-id="${c.id}"><td colspan="${CL_COLS.length}"><div class="tsr-det-in">
+    <div class="tsr-info">${datos || '<i>Sin datos de contacto.</i>'}</div>
+    ${c.notas ? `<div class="tsr-info">${esc(c.notas)}</div>` : ''}
+    ${verPres ? `<div class="cl-pres">${ps.length ? ps.map(p => `<div class="cl-p">
+        <div><b>N° ${esc(p.numero)}</b> · ${fechaTxt(p.fecha)}${p.trabajo ? ' · ' + esc(p.trabajo) : ''} <span class="cl-estado ${sinT(p.estado || 'pendiente').replace(/\s+/g, '-')}">${esc(p.estado || 'Pendiente')}</span></div>
+        <div class="estado">${(p.resumen || []).map(x => `${fmtN(x.cant)} ej.: ${pesos(x.total)}`).join(' · ') || '—'}</div>
+        <button type="button" class="btn small" data-acc="abrir-pres" data-pid="${p.id}">Abrir</button>
+      </div>`).join('') : '<div class="estado">Todavía no tiene presupuestos.</div>'}</div>` : ''}
+    <div class="acc tsr-acc">${acc}</div>
+  </div></td></tr>`;
+}
 function pintar() {
   const q = sinT($('clBuscar').value);
-  const l = q ? clientes.filter(c => sinT([c.nombre, c.cuit, c.contacto, c.localidad, c.email].join(' ')).includes(q)) : clientes;
+  const l = q ? clientes.filter(c => sinT([c.nombre, c.cuit, c.contacto, c.localidad, c.email, c.telefono].join(' ')).includes(q)) : clientes;
   if (!l.length) {
     $('clLista').innerHTML = `<div class="pl-vacio">${clientes.length ? 'No hay clientes que coincidan.' : 'Todavía no cargaste clientes. Completá el formulario de arriba.'}</div>`;
     return;
   }
-  $('clLista').innerHTML = window.Paginas.html('clientes', l, c => {
-    const ps = presDe(c), abierto = abiertos.has(c.id);
-    const aprobados = ps.filter(p => p.estado === 'Aprobado').length;
-    return `<div class="pl-item${editando === c.id ? ' editando' : ''}" data-id="${c.id}">
-      <div class="t">${esc(c.nombre)}</div>
-      <div class="n">${ps.length} presupuesto${ps.length === 1 ? '' : 's'}</div>
-      <div class="d">${[c.cuit && 'CUIT ' + esc(c.cuit), esc(c.iva), esc(c.contacto), esc(c.telefono), esc(c.email), esc([c.direccion, c.localidad].filter(Boolean).join(', '))].filter(Boolean).join(' · ') || '<i>sin datos</i>'}</div>
-      <div class="n">${aprobados ? aprobados + ' aprobado' + (aprobados > 1 ? 's' : '') : ''}</div>
-      ${c.notas ? `<div class="d" style="grid-column:1/-1">${esc(c.notas)}</div>` : ''}
-      ${abierto ? `<div class="cl-pres">${ps.length ? ps.map(p => `<div class="cl-p">
-          <div><b>N° ${esc(p.numero)}</b> · ${fechaTxt(p.fecha)}${p.trabajo ? ' · ' + esc(p.trabajo) : ''} <span class="cl-estado ${sinT(p.estado || 'pendiente').replace(/\s+/g, '-')}">${esc(p.estado || 'Pendiente')}</span></div>
-          <div class="estado">${(p.resumen || []).map(x => `${fmtN(x.cant)} ej.: ${pesos(x.total)}`).join(' · ') || '—'}</div>
-          <button type="button" class="btn small" data-acc="abrir-pres" data-pid="${p.id}">Abrir</button>
-        </div>`).join('') : '<div class="estado">Todavía no tiene presupuestos.</div>'}</div>` : ''}
-      <div class="acc">${borrando === c.id
-        ? `<span class="estado">¿Borrar este cliente? Sus presupuestos no se borran.</span><button type="button" class="btn small danger" data-acc="si">Sí, borrar</button><button type="button" class="btn small" data-acc="no">No</button>`
-        : `<button type="button" class="btn small" data-acc="ver">${abierto ? 'Ocultar presupuestos' : 'Ver presupuestos'}</button><button type="button" class="btn small" data-acc="nuevo-pres">Nuevo presupuesto</button><button type="button" class="btn small" data-acc="editar">Editar</button><button type="button" class="btn small" data-acc="borrar">Borrar</button>`}
-      </div>
-    </div>`;
-  }, pintar);
+  const col = CL_COLS.find(x => x.k === clOrden.k) || CL_COLS[0];
+  const orden = [...l].sort((a, b) => { const x = col.v(a), y = col.v(b); return (x < y ? -1 : x > y ? 1 : 0) * clOrden.dir || sinT(a.nombre).localeCompare(sinT(b.nombre)); });
+  $('clLista').innerHTML = `<table class="ts-tabla cl-tabla"><thead><tr>${CL_COLS.map(x => `<th class="${x.cls || ''}"><button type="button" data-orden="${x.k}">${x.t}${clOrden.k === x.k ? (clOrden.dir > 0 ? ' ▴' : ' ▾') : ''}</button></th>`).join('')}</tr></thead><tbody>${orden.map(c => {
+    const ps = presDe(c), u = ultimo(c), ab = abierto === c.id;
+    return `<tr class="tsr${ab ? ' ab' : ''}${editando === c.id ? ' editando' : ''}" data-id="${c.id}" tabindex="0" aria-expanded="${ab}">
+      <td class="c-cli"><b title="${esc(c.nombre)}">${esc(c.nombre)}</b>${editando === c.id ? '<small class="tsr-ed">editando</small>' : ''}${c.contacto || c.localidad ? `<span class="tsr-trab">${esc([c.contacto, c.localidad].filter(Boolean).join(' · '))}</span>` : ''}</td>
+      <td class="c-trab">${esc(c.telefono || '')}</td>
+      <td class="c-fecha">${u ? fechaTxt(u) : '—'}</td>
+      <td class="r">${ps.length}</td>
+    </tr>${ab ? detalleCl(c) : ''}`;
+  }).join('')}</tbody></table>`;
 }
 
 $('clLista').addEventListener('click', e => {
-  const b = e.target.closest('button[data-acc]'); if (!b) return;
-  const id = b.closest('.pl-item').dataset.id, c = clientes.find(x => x.id === id); if (!c) return;
+  const o = e.target.closest('[data-orden]');
+  if (o) { clOrden = clOrden.k === o.dataset.orden ? { k: o.dataset.orden, dir: -clOrden.dir } : { k: o.dataset.orden, dir: o.dataset.orden === 'nombre' ? 1 : -1 }; pintar(); return; }
+  const b = e.target.closest('button[data-acc]');
+  if (!b) {
+    const tr = e.target.closest('tr.tsr'); if (!tr) return;
+    abierto = abierto === tr.dataset.id ? null : tr.dataset.id; verPres = false; borrando = null; pintar(); return;
+  }
+  const id = b.closest('[data-id]').dataset.id, c = clientes.find(x => x.id === id); if (!c) return;
   const a = b.dataset.acc;
-  if (a === 'ver') abiertos.has(id) ? abiertos.delete(id) : abiertos.add(id);
+  if (a === 'ver') verPres = !verPres;
   else if (a === 'abrir-pres') { P().then(m => { if (!m.abrirPresupuesto(b.dataset.pid)) msg('No se encontró ese presupuesto.'); }).catch(err => msg('Error: ' + err.message)); return; }
   else if (a === 'nuevo-pres') { P().then(m => m.presupuestoParaCliente(c.nombre)).catch(err => msg('Error: ' + err.message)); return; }
   else if (a === 'borrar') borrando = id;
   else if (a === 'no') borrando = null;
-  else if (a === 'si') { borrando = null; FB.fb.deleteDoc(FB.fb.doc(FB.fb.collection(FB.db, 'usuarios', usuario.uid, 'clientes'), id)); if (editando === id) limpiar(); msg('Cliente borrado.'); }
+  else if (a === 'si') { borrando = null; abierto = null; FB.fb.deleteDoc(FB.fb.doc(FB.fb.collection(FB.db, 'usuarios', usuario.uid, 'clientes'), id)); if (editando === id) limpiar(); msg('Cliente borrado.'); }
   else if (a === 'editar') {
     editando = id; borrando = null;
     CAMPOS.forEach(k => $(idCampo(k)).value = c[k] || '');
@@ -122,6 +144,9 @@ $('clLista').addEventListener('click', e => {
     sec.scrollIntoView({ behavior: 'smooth' }); $('clNombre').focus({ preventScroll: true });
   }
   pintar();
+});
+$('clLista').addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('tr.tsr')) { e.preventDefault(); e.target.click(); }
 });
 
 function conectar(info) {
