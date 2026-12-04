@@ -199,11 +199,16 @@ sec.innerHTML = `
       <button type="button" class="chip" data-c="4/1">4/1</button><button type="button" class="chip" data-c="1/0">1/0</button>
       <button type="button" class="chip" data-c="1/1">1/1</button><button type="button" class="chip" data-c="2/0">2/0</button>
     </div>
-    <div class="full ts-pan">
-      <div class="ts-pan-tit"><b>Colores especiales (Pantone)</b> <small class="estado">Contalos también en los colores de arriba (ej. CMYK + 1 Pantone = 5/0).</small></div>
-      <div id="tsPantones"></div>
-      <button type="button" class="btn small" id="tsPanAdd">+ Agregar Pantone</button>
-    </div>
+    <details class="full ts-pan" id="tsPanBox">
+      <summary><b>Colores especiales (Pantone)</b> <span class="ts-pan-res" id="tsPanRes">ninguno</span></summary>
+      <small class="estado ts-pan-nota">Escribí el código o elegí una tinta del catálogo. Contalos también en los colores de arriba (ej. CMYK + 1 Pantone = 5/0).</small>
+      <div class="ts-pan-tabla">
+        <div class="ts-pan-cab" id="tsPanCab"><span>Código</span><span>Lado</span><span>$ / kg</span><span>Cobertura</span><span>Kilos</span><span></span></div>
+        <div id="tsPantones"></div>
+      </div>
+      <datalist id="tsTintasLista"></datalist>
+      <div class="ts-pan-pie"><button type="button" class="btn small" id="tsPanAdd">+ Pantone</button><span class="estado" id="tsPanTot"></span></div>
+    </details>
     <label class="full ts-check"><input type="checkbox" id="tsMismaChapa"> <span id="tsMismaChapaLbl">El dorso usa las mismas chapas (tira y retira)</span></label>
     <div class="full"><label>Demasía</label>
       <span class="estado">Pliegos de más para todo el trabajo, por lado (no por color).</span></div>
@@ -486,38 +491,44 @@ const parteDe = t => termSel[t.id]?.parte || (/pleg|doblad|alzad/i.test(t.nombre
 const LADOS_PAN = { F: 'Frente', D: 'Dorso', FD: 'Frente y dorso' };
 function pintarPantones(info, soloInfo) {
   const box = $('tsPantones'); if (!box) return;
-  if (soloInfo && box.children.length === pantones.length) { [...box.querySelectorAll('.ts-pan-info')].forEach((el, i) => el.innerHTML = info[i] || ''); return; }
-  const ops = id => `<option value="">— Tinta del catálogo —</option>${cat.tintas.map(t => `<option value="${t.id}" ${t.id === id ? 'selected' : ''}>${esc(t.nombre)} · ${t.moneda === 'USD' ? 'US$' : '$'} ${fmt(t.precio, 0)}/kg</option>`).join('')}`;
+  $('tsPanCab').hidden = !pantones.length;
+  if (soloInfo && box.children.length === pantones.length) {
+    [...box.children].forEach((f, i) => { const k = f.querySelector('[data-k=kg]'); k.placeholder = info[i]?.ph || 'auto'; k.title = info[i]?.tip || ''; });
+    return;
+  }
+  $('tsTintasLista').innerHTML = cat.tintas.map(t => `<option value="${esc(t.nombre)}">${t.moneda === 'USD' ? 'US$' : '$'} ${fmt(t.precio, 0)}/kg</option>`).join('');
   box.innerHTML = pantones.map((x, i) => `
     <div class="ts-pan-fila" data-i="${i}">
-      <div class="full"><select class="ts-select" data-k="tinta" aria-label="Tinta">${ops(x.tinta)}</select></div>
-      <div><label>Código / nombre</label><input data-k="nombre" value="${esc(x.nombre || '')}" placeholder="Pantone 485 C" style="padding-right:12px"></div>
-      <div><label>Lado</label><select class="ts-select" data-k="lado">${Object.entries(LADOS_PAN).map(([k, t]) => `<option value="${k}" ${x.lado === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-      <div><label>Precio por kg</label><div class="field"><input data-k="precio" inputmode="decimal" value="${esc(x.precio === '' || x.precio == null ? '' : String(x.precio).replace('.', ','))}"><span class="unit">${x.moneda === 'USD' ? 'US$' : '$'}</span></div></div>
-      <div><label>Cobertura</label><div class="field"><input data-k="cob" inputmode="decimal" placeholder="${fmt(num(cat.defaults.tintaCobertura), 0)}" value="${esc(x.cob ?? '')}"><span class="unit">%</span></div></div>
-      <div><label>Kilos a cobrar</label><div class="field"><input data-k="kg" inputmode="decimal" placeholder="auto" value="${esc(x.kg ?? '')}"><span class="unit">kg</span></div></div>
-      <div class="ts-pan-acc"><button type="button" class="btn small danger" data-pan-del title="Quitar">✕</button></div>
-      <div class="full estado ts-pan-info">${info?.[i] || ''}</div>
+      <input data-k="nombre" list="tsTintasLista" value="${esc(x.nombre || '')}" placeholder="Pantone 485 C" aria-label="Código del Pantone">
+      <select class="ts-select" data-k="lado" aria-label="Lado">${Object.entries(LADOS_PAN).map(([k, t]) => `<option value="${k}" ${x.lado === k ? 'selected' : ''}>${k === 'FD' ? 'F/D' : k} · ${t}</option>`).join('')}</select>
+      <input data-k="precio" inputmode="decimal" placeholder="$/kg" aria-label="Precio por kilo" value="${esc(x.precio === '' || x.precio == null ? '' : String(x.precio).replace('.', ','))}">
+      <div class="field"><input data-k="cob" inputmode="decimal" aria-label="Cobertura" placeholder="${fmt(num(cat.defaults.tintaCobertura), 0)}" value="${esc(x.cob ?? '')}"><span class="unit">%</span></div>
+      <div class="field"><input data-k="kg" inputmode="decimal" aria-label="Kilos a cobrar" placeholder="auto" value="${esc(x.kg ?? '')}"><span class="unit">kg</span></div>
+      <button type="button" class="btn small danger" data-pan-del title="Quitar" aria-label="Quitar">✕</button>
     </div>`).join('');
 }
 $('tsPanAdd').addEventListener('click', () => {
   pantones.push({ id: uid(), tinta: '', nombre: '', precio: '', moneda: 'ARS', lado: 'F', cob: '', kg: '' });
-  pintarPantones(); calcular();
-  $('tsPantones').lastElementChild?.querySelector('select')?.focus();
+  $('tsPanBox').open = true; pintarPantones(); calcular();
+  $('tsPantones').lastElementChild?.querySelector('input')?.focus();
 });
 $('tsPantones').addEventListener('input', e => {
-  const f = e.target.closest('.ts-pan-fila'), k = e.target.dataset.k; if (!f || !k || k === 'tinta') return;
-  pantones[+f.dataset.i][k] = e.target.value; calcular();
+  const f = e.target.closest('.ts-pan-fila'), k = e.target.dataset.k; if (!f || !k || k === 'lado') return;
+  const x = pantones[+f.dataset.i]; x[k] = e.target.value;
+  if (k === 'nombre') {   // si coincide con una tinta del catálogo, trae su precio
+    const t = cat.tintas.find(t => sinTc(t.nombre) === sinTc(e.target.value));
+    if (t) { x.tinta = t.id; x.precio = t.precio; x.moneda = t.moneda; f.querySelector('[data-k=precio]').value = String(t.precio).replace('.', ','); }
+  }
+  calcular();
 });
 $('tsPantones').addEventListener('change', e => {
   const f = e.target.closest('.ts-pan-fila'), k = e.target.dataset.k; if (!f || !k) return;
   const x = pantones[+f.dataset.i];
-  if (k === 'tinta') {
-    const t = cat.tintas.find(t => t.id === e.target.value);
-    x.tinta = e.target.value;
-    if (t) { x.precio = t.precio; x.moneda = t.moneda; if (!x.nombre || cat.tintas.some(o => o.nombre === x.nombre)) x.nombre = t.nombre; }
-    pintarPantones(); calcular();
-  } else if (k === 'lado') { x.lado = e.target.value; calcular(); }
+  if (k === 'lado') { x.lado = e.target.value; calcular(); }
+  else if (k === 'nombre') {   // al salir del campo, si es una tinta del catálogo queda escrita como en el catálogo
+    const t = cat.tintas.find(t => sinTc(t.nombre) === sinTc(e.target.value));
+    if (t && e.target.value !== t.nombre) { x.nombre = e.target.value = t.nombre; calcular(); }
+  }
 });
 $('tsPantones').addEventListener('click', e => {
   if (!e.target.closest('[data-pan-del]')) return;
@@ -964,7 +975,11 @@ function calcular() {
   const res = cants.map(cant => calc1(b, cant, margenDe(cant)));
   if (res.some(r => r.faltas?.dolar)) avisos.push('Hay precios en dólares y no hay cotización: esos ítems quedaron en 0.');
   { const r0 = res.find(r => r.ok && r.pantones);
-    if (pantones.length) pintarPantones(pantones.map((x, i) => { const p = r0?.pantones?.[i]; return p ? `Para ${fmt(r0.cant, 0)}: consumo estimado ${fmt(p.est, 2)} kg → se cobran <b>${fmt(p.kg, 1)} kg</b>${p.manual ? ' (cargado a mano)' : p.kg > p.est ? ' (mínimo)' : ''}.` : ''; }), true);
+    if (pantones.length) pintarPantones(pantones.map((x, i) => { const p = r0?.pantones?.[i]; return p ? { ph: `auto ${fmt(p.kg, 1)}`, tip: `Para ${fmt(r0.cant, 0)}: consumo estimado ${fmt(p.est, 2)} kg → se cobran ${fmt(p.kg, 1)} kg${p.kg > p.est && !p.manual ? ' (mínimo)' : ''}` } : {}; }), true);
+    const ps = r0?.pantones || [], kgT = ps.reduce((a, p) => a + p.kg, 0), $T = ps.reduce((a, p) => a + p.costo, 0);
+    const nombres = pantones.map(x => x.nombre).filter(Boolean).join(', ');
+    $('tsPanRes').textContent = pantones.length ? `· ${nombres || pantones.length + ' sin código'}${ps.length ? ` · ${pesos($T)}` : ''}` : '· ninguno';
+    $('tsPanTot').textContent = ps.length ? `${ps.length} Pantone${ps.length === 1 ? '' : 's'} · ${fmt(kgT, 1)} kg · ${pesos($T)}${cants.length > 1 ? ` (para ${fmt(r0.cant, 0)})` : ''}` : '';
     const pf = pantones.filter(x => x.lado !== 'D').length, pd = pantones.filter(x => x.lado !== 'F').length;
     if (pf > Math.floor(num($('tsColF').value)) || pd > Math.floor(num($('tsColD').value))) avisos.push('Hay más Pantones que colores cargados en frente o dorso: sumalos a los colores para que se cobren sus chapas y posturas.'); }
   if (res.some(r => r.faltas?.paquete)) avisos.push('El papel se cobra por paquete: cargá cuántas hojas trae cada paquete.');

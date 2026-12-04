@@ -144,7 +144,7 @@ function cerrar(e, r, L, add, faltas, ctx) {
     const kg = x.kg > 0 ? x.kg : Math.max(ti.minKg || 0, Math.ceil(est * 10) / 10);
     const precio = aPesos(x.precio || 0, x.moneda, e.dolar, faltas);
     const lav = ti.lavado || 0;
-    r.pantones.push({ nombre: x.nombre, est, kg, manual: x.kg > 0 });
+    r.pantones.push({ nombre: x.nombre, est, kg, manual: x.kg > 0, costo: kg * precio + lav });
     add('Tintas especiales', x.nombre || 'Pantone', `${fmt(kg, 1)} kg × ${fmt(precio)}${lav ? ` + lavado ${fmt(lav)}` : ''}${x.kg > 0 ? '' : ` (consumo estimado ${fmt(est, 2)} kg)`}`, kg * precio + lav);
   }
   for (const t of e.terminaciones || []) {
