@@ -760,6 +760,8 @@
         <label for="precioKg">Precio del kilo <small class="estado">(opcional)</small></label>
         <div class="field"><input id="precioKg" inputmode="decimal" placeholder="1,60"><button type="button" class="pr-cur" id="precioKgMon" data-cur="USD" title="Tocá para cambiar entre dólares y pesos">US$</button></div>
       </div>
+      <div><label for="precioIvaInc">El precio que cargué es</label><select id="precioIvaInc" class="ts-select"><option value="sin">sin IVA</option><option value="con">con IVA</option></select></div>
+      <div><label for="precioIva">IVA</label><select id="precioIva" class="ts-select"><option value="21">21 %</option><option value="10.5">10,5 %</option></select></div>
     </div>
 
     <div class="result" aria-live="polite">
@@ -772,8 +774,9 @@
       </dl>
       <div class="hint" id="hint" hidden></div>
       <div class="res-importe" id="resImporte" hidden>
-        <div class="label">Importe del papel</div>
+        <div class="label">Importe del papel con IVA</div>
         <div class="big" id="resImporteBig">—</div>
+        <dl><dt>Sin IVA</dt><dd id="resSinIva">—</dd><dt>IVA</dt><dd id="resIva">—</dd><dt>Con IVA</dt><dd id="resConIva">—</dd></dl>
         <div class="hint" id="resImporteInfo"></div>
       </div>
     </div>
@@ -1318,9 +1321,16 @@
     box.hidden = false;
     const d = dolarOficial(), ars = precioMon === 'USD' ? (d ? pk * d : 0) : pk;
     const p2 = v => '$ ' + fmt(v, 2);
-    if (precioMon === 'USD' && !d) { $('resImporteBig').textContent = 'US$ ' + fmt(pk * kilos, 2); $('resImporteInfo').textContent = 'Sin cotización del dólar: no se puede pasar a pesos.'; return; }
-    $('resImporteBig').textContent = p2(ars * kilos);
-    $('resImporteInfo').textContent = `${fmt(kilos, 2)} kg × ${p2(ars)} el kilo` + (precioMon === 'USD' ? ` (US$ ${fmt(pk, 2)} × dólar oficial ${p2(d)} · US$ ${fmt(pk * kilos, 2)})` : '') + '.';
+    // el precio cargado puede ser con o sin IVA: se muestran los dos importes
+    const tasa = +$('precioIva').value / 100, conInc = $('precioIvaInc').value === 'con';
+    const conv = precioMon === 'USD' ? d : 1, sim = precioMon === 'USD' && !d ? 'US$ ' : '$ ';
+    const k = conv || 1, bruto = pk * kilos * k;
+    const sin = conInc ? bruto / (1 + tasa) : bruto, con = conInc ? bruto : bruto * (1 + tasa);
+    const f2 = v => sim + fmt(v, 2);
+    $('resImporteBig').textContent = f2(con);
+    $('resSinIva').textContent = f2(sin); $('resIva').textContent = f2(con - sin); $('resConIva').textContent = f2(con);
+    $('resImporteInfo').textContent = (precioMon === 'USD' && !d) ? 'Sin cotización del dólar: queda en dólares.'
+      : `${fmt(kilos, 2)} kg × ${p2(pk * k)} el kilo ${conInc ? 'con' : 'sin'} IVA` + (precioMon === 'USD' ? ` (US$ ${fmt(pk, 2)} × dólar oficial ${p2(d)})` : '') + '.';
   }
   function calcular() {
     listoParaPedido(null);
@@ -1374,6 +1384,8 @@
   }
 
   ['ancho', 'largo', 'gramaje', 'cantidad', 'precioKg'].forEach(id => $(id).addEventListener('input', calcular));
+  try { $('precioIvaInc').value = localStorage.getItem('pliego-peso-ivainc') || 'sin'; $('precioIva').value = localStorage.getItem('pliego-peso-iva') || '21'; } catch (e) {}
+  ['precioIvaInc', 'precioIva'].forEach(id => $(id).addEventListener('change', () => { try { localStorage.setItem('pliego-peso-ivainc', $('precioIvaInc').value); localStorage.setItem('pliego-peso-iva', $('precioIva').value); } catch (e) {} calcular(); }));
   $('precioKgMon').addEventListener('click', () => { precioMon = precioMon === 'USD' ? 'ARS' : 'USD'; localStorage.setItem('pliego-peso-mon', precioMon); pintarImporte(0); calcular(); });
   window.addEventListener('dolar-actualizado', () => calcular());
   $('pasarPedido').addEventListener('click', () => {
