@@ -160,7 +160,8 @@ function procesos(r, q, calc, x, extra) {
     if (x && x.piezas > 1 && b.maq) add('Corte del papel', `Cortar las ${fmtN(x.pc)} hojas en ${x.piezas} → ${fmtN(x.pc * x.piezas)} pliegos de ${cm(b.maq.w)} × ${cm(b.maq.h)} cm (se imprimen ${fmtN(x.pm)}). Ver dibujo.`);
     if (moldes.length) add('Moldes', `Pedir / verificar ${moldes.join(' y ')} antes de terminación.`);
     if (b.maq && E.tw) add('Preimpresión / CTP', `${E.porTroquel > 1 ? `${E.posesDibujo} sacabocado${E.posesDibujo === 1 ? '' : 's'} (${E.poses} cajas)` : `${E.poses} pose${E.poses === 1 ? '' : 's'}`} de ${mm(E.tw)} × ${mm(E.th)} mm en pliego de ${cm(b.maq.w)} × ${cm(b.maq.h)} cm · pinza ${fmt(pinza, 0)} mm${calle ? ` · calle ${mm(calle)} mm` : ''} · ${chapasDe(b.colF, b.colD, b.mismaChapa)} chapas.`);
-    if (x) add('Impresión', `${b.maquina?.nombre ? b.maquina.nombre + ' · ' : ''}${caras(b.colF, b.colD, b.mismaChapa)} · ${fmtN(x.netos)} + ${fmtN(x.dem)} de demasía = ${fmtN(x.pm)} pliegos de máquina.`);
+    if (x) add('Impresión', `${b.maquina?.nombre ? b.maquina.nombre + ' · ' : ''}${caras(b.colF, b.colD, b.mismaChapa)} · ${fmtN(x.netos)} + ${fmtN(x.dem)} de demasía = ${fmtN(x.pm)} pliegos de máquina.${b.pantones?.length ? ` Colores especiales: ${panTxt(b.pantones, x)}.` : ''}`);
+    if (b.pantones?.length) P.splice(P.findIndex(p => p[0] === 'Impresión'), 0, ['Tintas especiales', `Preparar / pedir: ${panTxt(b.pantones, x, true)}.`]);
     const mc = b.micro || {};
     if (mc.precio > 0 || mc.tipo) add('Microcorrugado', `${[mc.tipo, mc.formato].filter(Boolean).join(' · ') || 'Planchas'}${x ? ` · ${fmtN(mc.planchas > 0 ? Math.ceil(mc.planchas) : x.pm)} planchas` : ''}. Laminar / pegar al impreso.`);
     for (const t of terms) add(t.nombre, termDet(t));
@@ -175,6 +176,10 @@ function procesos(r, q, calc, x, extra) {
   add('Empaque', b.cajas?.porCaja > 0 ? `${fmtN(Math.ceil(q.cant / b.cajas.porCaja))} cajas de ${fmtN(b.cajas.porCaja)} ${ej}.` : 'Empaquetar y rotular con cliente y trabajo.');
   add('Entrega', `${r.cliente || 'Cliente'} · ${extra.entrega ? fechaTxt(extra.entrega) : 'fecha a definir'}.`);
   return P;
+}
+const LADO_PAN = { F: 'frente', D: 'dorso', FD: 'frente y dorso' };
+function panTxt(l, x, kilos) {
+  return l.map((p, i) => `${p.nombre || 'Pantone'} (${LADO_PAN[p.lado] || 'frente'}${kilos && x?.pantones?.[i] ? `, ${fmt(x.pantones[i].kg, 1)} kg` : ''})`).join(' · ');
 }
 const num = v => { const n = parseFloat(String(v ?? '').replace(/\./g, '').replace(',', '.')); return isFinite(n) ? n : 0; };
 
@@ -199,6 +204,7 @@ export async function htmlOrden(numero, r, idxCant, extra) {
     E.tw && [E.pack ? 'Desplegado' : 'Medida final', `${mm(E.tw)} × ${mm(E.th)} mm`],
     b.papel.nombre && ['Papel', b.papel.nombre],
     ['Colores', `${b.colF}/${b.colD}${b.colD > 0 ? (b.mismaChapa ? ' · tira y retira' : ' · frente y dorso') : ''}`],
+    b.pantones?.length && ['Colores especiales', panTxt(b.pantones, x)],
     b.maquina?.nombre && ['Máquina', b.maquina.nombre],
     b.maq && ['Pliego de máquina', `${cm(b.maq.w)} × ${cm(b.maq.h)} cm · ${E.poses} ${E.pack ? 'cajas' : 'poses'} por pliego`],
     x && ['Pliegos a imprimir', `${fmtN(x.pm)} (${fmtN(x.netos)} + ${fmtN(x.dem)} de demasía)`],

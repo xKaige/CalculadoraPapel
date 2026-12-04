@@ -17,7 +17,7 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 const CATALOGO_INICIAL = {
   version: 4,
   imprenta: { nombre: '', cuit: '', telefono: '', email: '', direccion: '', validez: 15, pago: 'Contado', notas: '' },
-  defaults: { demFrente: 100, demDorso: 100, demPct: 0, margen: 40, iva: 21, pinza: 10 },
+  defaults: { demFrente: 100, demDorso: 100, demPct: 0, margen: 40, iva: 21, pinza: 10, tintaCobertura: 30, tintaConsumo: 1.5, tintaMinKg: 1, tintaLavado: 0 },
   papeles: [
     { id: 'p1', nombre: 'Ilustración', gramaje: 150, precio: 1.6, unidad: 'kg', moneda: 'USD', w: 72, h: 102 },
     { id: 'p2', nombre: 'Ilustración', gramaje: 300, precio: 1.6, unidad: 'kg', moneda: 'USD', w: 72, h: 102 },
@@ -27,6 +27,14 @@ const CATALOGO_INICIAL = {
   maquinas: [
     { id: 'm1', nombre: 'Offset 4 colores 52×72', anchoMax: 52, altoMax: 72, colores: 4, chapa: 15000, postura: 20000, millar: 9000, minMillar: 0, moneda: 'ARS' },
     { id: 'm2', nombre: 'Offset 1 color 36×52', anchoMax: 36, altoMax: 52, colores: 1, chapa: 9000, postura: 12000, millar: 6000, minMillar: 0, moneda: 'ARS' },
+  ],
+  // Tintas especiales (Pantone): precio por kilo, se cargan a mano. Los colores de proceso ya van en postura/millar.
+  tintas: [
+    { id: 'k1', nombre: 'Amarillo / cian proceso', precio: 11972, moneda: 'ARS' },
+    { id: 'k2', nombre: 'Pantone Process Blue', precio: 16400, moneda: 'ARS' },
+    { id: 'k3', nombre: 'Pantone Warm Red', precio: 24124, moneda: 'ARS' },
+    { id: 'k4', nombre: 'Azul reflejo', precio: 26400, moneda: 'ARS' },
+    { id: 'k5', nombre: 'Pantone 021', precio: 27400, moneda: 'ARS' },
   ],
   terminaciones: [
     { id: 't1', nombre: 'Barniz', unidad: 'millarPl', precio: 8000, postura: 10000, moneda: 'ARS', porLado: true },
@@ -66,6 +74,8 @@ function actualizarCatalogo(c, versionGuardada) {
     const pos = antes ? c.terminaciones.findIndex(x => x.id === antes.id) : -1;
     if (pos >= 0) c.terminaciones.splice(pos + 1, 0, structuredClone(t)); else c.terminaciones.push(structuredClone(t));
   }
+  c.defaults = { ...CATALOGO_INICIAL.defaults, ...(c.defaults || {}) };   // valores nuevos (p. ej. tintas) en catálogos viejos
+  if (!Array.isArray(c.tintas)) c.tintas = structuredClone(CATALOGO_INICIAL.tintas);
   if (c.defaults && c.defaults.demFrente == null) {
     const pc = c.defaults.demColor ?? 25;
     c.defaults.demFrente = pc * 4; c.defaults.demDorso = pc * 4;
@@ -188,6 +198,11 @@ sec.innerHTML = `
       <button type="button" class="chip" data-c="4/0">4/0</button><button type="button" class="chip" data-c="4/4">4/4</button>
       <button type="button" class="chip" data-c="4/1">4/1</button><button type="button" class="chip" data-c="1/0">1/0</button>
       <button type="button" class="chip" data-c="1/1">1/1</button><button type="button" class="chip" data-c="2/0">2/0</button>
+    </div>
+    <div class="full ts-pan">
+      <div class="ts-pan-tit"><b>Colores especiales (Pantone)</b> <small class="estado">Contalos también en los colores de arriba (ej. CMYK + 1 Pantone = 5/0).</small></div>
+      <div id="tsPantones"></div>
+      <button type="button" class="btn small" id="tsPanAdd">+ Agregar Pantone</button>
     </div>
     <label class="full ts-check"><input type="checkbox" id="tsMismaChapa"> <span id="tsMismaChapaLbl">El dorso usa las mismas chapas (tira y retira)</span></label>
     <div class="full"><label>Demasía</label>
@@ -376,6 +391,11 @@ sec.innerHTML = `
     <button type="button" class="btn small" data-add="maquinas">+ Máquina</button>
     <h3 class="pr-group">Terminaciones</h3><div class="tabla-wrap"><table class="dias ts-edit" id="tsCatTerminaciones"></table></div>
     <button type="button" class="btn small" data-add="terminaciones">+ Terminación</button>
+    <h3 class="pr-group">Tintas especiales (Pantone)</h3>
+    <p class="estado">Precio por kilo de cada tinta. Los colores de proceso (CMYK) no se cargan acá: ya están en la postura y el millar.</p>
+    <div class="tabla-wrap"><table class="dias ts-edit" id="tsCatTintas"></table></div>
+    <button type="button" class="btn small" data-add="tintas">+ Tinta</button>
+    <div class="grid" id="tsTintaCfg" style="margin-top:10px"></div>
     <div class="actions"><button type="button" class="btn small danger" id="tsResetCat">Volver a los precios de ejemplo</button><span class="estado" id="tsResetMsg"></span></div>
   </details>
 `;
@@ -404,6 +424,7 @@ let uMicro = 'cm', uTr = 'mm', demModo = 'auto', iva = 21, papelMon = 'USD', mic
 let microPlanchas = {};   // cantidad → planchas de micro (texto como se escribió; vacío = una por pliego)
 let margenCant = {};   // cantidad → ganancia % propia (texto como se escribió)
 const termSel = {};   // id → { on, lados }
+let pantones = [];   // [{ id, tinta, nombre, precio, moneda, lado: 'F'|'D'|'FD', cob, kg }] — precio congelado al elegir la tinta
 const CAMPOS = ['tsFecha', 'tsCliente', 'tsTrabajo', 'tsCantidades', 'tsTw', 'tsTh', 'tsCalle', 'tsPinza', 'tsPoses', 'tsPapelSel', 'tsPapelNombre', 'tsGramaje',
   'tsPapelPrecio', 'tsPapelUnidad', 'tsPapelPaq', 'tsCw', 'tsCh', 'tsCorte', 'tsMw', 'tsMh', 'tsMaquina', 'tsColF', 'tsColD', 'tsDemFrente', 'tsDemDorso', 'tsDemPct',
   'tsMicroTipo', 'tsMicroW', 'tsMicroH', 'tsMicroPor', 'tsMicroPrecio', 'tsPreimp', 'tsPruebas', 'tsFlete', 'tsOtro', 'tsPorCaja', 'tsCajaPrecio', 'tsMargen', 'tsDesc', 'tsSacabocado', 'tsCunoMolde',
@@ -417,7 +438,7 @@ function valorInicial(k) {
 }
 function snapshot() {
   const c = {}; CAMPOS.forEach(k => c[k] = $(k).value);
-  return { campos: c, uTr, demModo, iva, papelMon, microMon, margenCant: { ...margenCant }, microPlanchas: { ...microPlanchas }, sacabocadoSuma: $('tsSacabocadoSuma').checked, mismaChapa: $('tsMismaChapa').checked, termSel: structuredClone(termSel), tipo, tapaMon, tapaOn: $('tsTapaOn').checked, tapaMismaChapa: $('tsTapaMismaChapa').checked, uMicro, maquinaFija, gramajeCalc, tapaGramajeCalc, packMed, troqEnc: $('tsTroqEnc').checked, uTroq, uPapel };
+  return { campos: c, uTr, demModo, iva, papelMon, microMon, margenCant: { ...margenCant }, microPlanchas: { ...microPlanchas }, sacabocadoSuma: $('tsSacabocadoSuma').checked, mismaChapa: $('tsMismaChapa').checked, termSel: structuredClone(termSel), tipo, tapaMon, tapaOn: $('tsTapaOn').checked, tapaMismaChapa: $('tsTapaMismaChapa').checked, uMicro, maquinaFija, gramajeCalc, tapaGramajeCalc, packMed, troqEnc: $('tsTroqEnc').checked, uTroq, uPapel, pantones: structuredClone(pantones) };
 }
 function restaurar(s) {
   if (!s) return;
@@ -428,7 +449,7 @@ function restaurar(s) {
   // presupuestos viejos: un solo número de planchas para todas las cantidades
   microPlanchas = { ...(s.microPlanchas || (s.campos?.tsMicroPlanchas ? { '*': s.campos.tsMicroPlanchas } : {})) }; pintarPlanchas.clave = null;
   $('tsMismaChapa').checked = !!s.mismaChapa;
-  uMicro = s.uMicro || 'cm'; maquinaFija = s.maquinaFija || null; $('tsSacabocadoSuma').checked = s.sacabocadoSuma !== false; $('tsTroqEnc').checked = s.troqEnc !== false; uTroq = s.uTroq || 'mm'; uPapel = s.uPapel || 'cm';
+  uMicro = s.uMicro || 'cm'; maquinaFija = s.maquinaFija || null; $('tsSacabocadoSuma').checked = s.sacabocadoSuma !== false; $('tsTroqEnc').checked = s.troqEnc !== false; uTroq = s.uTroq || 'mm'; uPapel = s.uPapel || 'cm'; pantones = structuredClone(s.pantones || []); pintarPantones();
   gramajeCalc = s.gramajeCalc ?? null; tapaGramajeCalc = s.tapaGramajeCalc ?? null; packMed = s.packMed || 'troquel';
   // presupuestos viejos: el formato del micro era un texto ("70×100")
   if (s.campos && s.campos.tsMicroW == null) {
@@ -461,6 +482,47 @@ function llenarSelects() {
 }
 // En revistas: sobre qué pliegos se cobra (plegado → interior; laminado, barniz… → tapa)
 const parteDe = t => termSel[t.id]?.parte || (/pleg|doblad|alzad/i.test(t.nombre) ? 'interior' : 'tapa');
+// ---------- Colores especiales (Pantone) ----------
+const LADOS_PAN = { F: 'Frente', D: 'Dorso', FD: 'Frente y dorso' };
+function pintarPantones(info, soloInfo) {
+  const box = $('tsPantones'); if (!box) return;
+  if (soloInfo && box.children.length === pantones.length) { [...box.querySelectorAll('.ts-pan-info')].forEach((el, i) => el.innerHTML = info[i] || ''); return; }
+  const ops = id => `<option value="">— Tinta del catálogo —</option>${cat.tintas.map(t => `<option value="${t.id}" ${t.id === id ? 'selected' : ''}>${esc(t.nombre)} · ${t.moneda === 'USD' ? 'US$' : '$'} ${fmt(t.precio, 0)}/kg</option>`).join('')}`;
+  box.innerHTML = pantones.map((x, i) => `
+    <div class="ts-pan-fila" data-i="${i}">
+      <div class="full"><select class="ts-select" data-k="tinta" aria-label="Tinta">${ops(x.tinta)}</select></div>
+      <div><label>Código / nombre</label><input data-k="nombre" value="${esc(x.nombre || '')}" placeholder="Pantone 485 C" style="padding-right:12px"></div>
+      <div><label>Lado</label><select class="ts-select" data-k="lado">${Object.entries(LADOS_PAN).map(([k, t]) => `<option value="${k}" ${x.lado === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div><label>Precio por kg</label><div class="field"><input data-k="precio" inputmode="decimal" value="${esc(x.precio === '' || x.precio == null ? '' : String(x.precio).replace('.', ','))}"><span class="unit">${x.moneda === 'USD' ? 'US$' : '$'}</span></div></div>
+      <div><label>Cobertura</label><div class="field"><input data-k="cob" inputmode="decimal" placeholder="${fmt(num(cat.defaults.tintaCobertura), 0)}" value="${esc(x.cob ?? '')}"><span class="unit">%</span></div></div>
+      <div><label>Kilos a cobrar</label><div class="field"><input data-k="kg" inputmode="decimal" placeholder="auto" value="${esc(x.kg ?? '')}"><span class="unit">kg</span></div></div>
+      <div class="ts-pan-acc"><button type="button" class="btn small danger" data-pan-del title="Quitar">✕</button></div>
+      <div class="full estado ts-pan-info">${info?.[i] || ''}</div>
+    </div>`).join('');
+}
+$('tsPanAdd').addEventListener('click', () => {
+  pantones.push({ id: uid(), tinta: '', nombre: '', precio: '', moneda: 'ARS', lado: 'F', cob: '', kg: '' });
+  pintarPantones(); calcular();
+  $('tsPantones').lastElementChild?.querySelector('select')?.focus();
+});
+$('tsPantones').addEventListener('input', e => {
+  const f = e.target.closest('.ts-pan-fila'), k = e.target.dataset.k; if (!f || !k || k === 'tinta') return;
+  pantones[+f.dataset.i][k] = e.target.value; calcular();
+});
+$('tsPantones').addEventListener('change', e => {
+  const f = e.target.closest('.ts-pan-fila'), k = e.target.dataset.k; if (!f || !k) return;
+  const x = pantones[+f.dataset.i];
+  if (k === 'tinta') {
+    const t = cat.tintas.find(t => t.id === e.target.value);
+    x.tinta = e.target.value;
+    if (t) { x.precio = t.precio; x.moneda = t.moneda; if (!x.nombre || cat.tintas.some(o => o.nombre === x.nombre)) x.nombre = t.nombre; }
+    pintarPantones(); calcular();
+  } else if (k === 'lado') { x.lado = e.target.value; calcular(); }
+});
+$('tsPantones').addEventListener('click', e => {
+  if (!e.target.closest('[data-pan-del]')) return;
+  pantones.splice(+e.target.closest('.ts-pan-fila').dataset.i, 1); pintarPantones(); calcular();
+});
 function pintarTerminaciones() {
   $('tsTerms').innerHTML = cat.terminaciones.map(t => {
     const s = termSel[t.id] || {};
@@ -484,6 +546,7 @@ const ESQ = {
   papeles: [['nombre', 'Tipo', 't'], ['gramaje', 'g/m²', 'n'], ['precio', 'Precio', 'n'], ['unidad', 'Por', ['kg', 'pliego', 'paquete']], ['paq', 'Hojas/paq.', 'n'], ['moneda', 'Moneda', ['ARS', 'USD']], ['w', 'Ancho cm', 'n'], ['h', 'Alto cm', 'n']],
   maquinas: [['nombre', 'Nombre', 't'], ['anchoMax', 'Máx. ancho cm', 'n'], ['altoMax', 'Máx. alto cm', 'n'], ['colores', 'Colores', 'n'], ['chapa', 'Chapa', 'n'], ['postura', 'Postura x color', 'n'], ['millar', 'Millar x color', 'n'], ['minMillar', 'Mín. millares', 'n'], ['moneda', 'Moneda', ['ARS', 'USD']]],
   terminaciones: [['nombre', 'Nombre', 't'], ['unidad', 'Se cobra', Object.keys(UNIDADES)], ['precio', 'Precio', 'n'], ['postura', 'Postura fija', 'n'], ['moneda', 'Moneda', ['ARS', 'USD']], ['porLado', 'Por lado', 'b']],
+  tintas: [['nombre', 'Tinta', 't'], ['precio', 'Precio por kg', 'n'], ['moneda', 'Moneda', ['ARS', 'USD']]],
 };
 const ETIQ = { kg: 'kilo', pliego: 'pliego', ARS: '$', USD: 'US$', ...UNIDADES };
 function pintarConfig() {
@@ -502,6 +565,8 @@ function pintarConfig() {
     + campo('imprenta', 'notas', 'Observaciones fijas', true);
   $('tsDefaults').innerHTML = campo('defaults', 'demFrente', 'Demasía frente (pl.)') + campo('defaults', 'demDorso', 'Demasía dorso (pl.)') + campo('defaults', 'demPct', 'Demasía % del tiraje')
     + campo('defaults', 'margen', 'Ganancia %') + campo('defaults', 'iva', 'IVA %') + campo('defaults', 'pinza', 'Pinza mm');
+  $('tsTintaCfg').innerHTML = campo('defaults', 'tintaCobertura', 'Cobertura por defecto %') + campo('defaults', 'tintaConsumo', 'Consumo g/m² al 100 %')
+    + campo('defaults', 'tintaMinKg', 'Mínimo a cobrar (kg)') + campo('defaults', 'tintaLavado', 'Lavado / preparación por color $');
 }
 // ---------- Ordenar filas del catálogo arrastrando (mouse y dedo) ----------
 function moverFila(tipo, de, a) {
@@ -578,13 +643,14 @@ sec.querySelector('#tsConfig').addEventListener('click', e => {
     const t = add.dataset.add;
     const nuevo = { papeles: { nombre: 'Nuevo papel', gramaje: 0, precio: 0, unidad: 'kg', moneda: 'USD', w: 72, h: 102 },
       maquinas: { nombre: 'Nueva máquina', anchoMax: 0, altoMax: 0, colores: 1, chapa: 0, postura: 0, millar: 0, minMillar: 0, moneda: 'ARS' },
-      terminaciones: { nombre: 'Nueva terminación', unidad: 'millarPl', precio: 0, postura: 0, moneda: 'ARS', porLado: false } }[t];
+      terminaciones: { nombre: 'Nueva terminación', unidad: 'millarPl', precio: 0, postura: 0, moneda: 'ARS', porLado: false },
+      tintas: { nombre: 'Pantone ', precio: 0, moneda: 'ARS' } }[t];
     cat[t].push({ id: uid(), ...nuevo }); pintarConfig(); catCambiado();
   }
   if (del) { const tr = del.closest('tr'); cat[tr.dataset.tipo].splice(+tr.dataset.i, 1); pintarConfig(); catCambiado(); }
 });
 // ---------- Subir / bajar todos los precios un % ----------
-const CAMPOS_PRECIO = { papeles: ['precio'], maquinas: ['chapa', 'postura', 'millar'], terminaciones: ['precio', 'postura'] };
+const CAMPOS_PRECIO = { papeles: ['precio'], maquinas: ['chapa', 'postura', 'millar'], terminaciones: ['precio', 'postura'], tintas: ['precio'] };
 let ajusteAnterior = null;
 $('tsAjAplicar').addEventListener('click', () => {
   const pct = num($('tsAjPct').value.replace('−', '-'));
@@ -693,6 +759,8 @@ function entrada() {
       maquina: maquina || {},
       demasia: { frente: num($('tsDemFrente').value), dorso: num($('tsDemDorso').value), pct: num($('tsDemPct').value) },
       terminaciones, otros,
+      pantones: pantones.filter(x => x.precio > 0 || x.kg > 0).map(x => ({ ...x, precio: num(x.precio), kg: num(x.kg), cob: x.cob === '' || x.cob == null ? null : num(x.cob) })),
+      tinta: { cobertura: num(cat.defaults.tintaCobertura), consumo: num(cat.defaults.tintaConsumo), minKg: num(cat.defaults.tintaMinKg), lavado: num(cat.defaults.tintaLavado) },
       micro: microDatos(),
       cajas: { porCaja: num($('tsPorCaja').value), precio: num($('tsCajaPrecio').value), moneda: 'ARS' },
       margen: num($('tsMargen').value), descuento: num($('tsDesc').value), iva, dolar: dolar?.venta || 0,
@@ -895,6 +963,10 @@ function calcular() {
   pintarMargenes(cants);
   const res = cants.map(cant => calc1(b, cant, margenDe(cant)));
   if (res.some(r => r.faltas?.dolar)) avisos.push('Hay precios en dólares y no hay cotización: esos ítems quedaron en 0.');
+  { const r0 = res.find(r => r.ok && r.pantones);
+    if (pantones.length) pintarPantones(pantones.map((x, i) => { const p = r0?.pantones?.[i]; return p ? `Para ${fmt(r0.cant, 0)}: consumo estimado ${fmt(p.est, 2)} kg → se cobran <b>${fmt(p.kg, 1)} kg</b>${p.manual ? ' (cargado a mano)' : p.kg > p.est ? ' (mínimo)' : ''}.` : ''; }), true);
+    const pf = pantones.filter(x => x.lado !== 'D').length, pd = pantones.filter(x => x.lado !== 'F').length;
+    if (pf > Math.floor(num($('tsColF').value)) || pd > Math.floor(num($('tsColD').value))) avisos.push('Hay más Pantones que colores cargados en frente o dorso: sumalos a los colores para que se cobren sus chapas y posturas.'); }
   if (res.some(r => r.faltas?.paquete)) avisos.push('El papel se cobra por paquete: cargá cuántas hojas trae cada paquete.');
   if (verCant >= res.length) verCant = 0;
   pintarPlanchas(cants, res);
@@ -1216,7 +1288,7 @@ function aplicarDefaults(todo) {
 }
 function nuevoPresupuesto(aviso = 'Presupuesto nuevo.') {
   ['tsCliente', 'tsTrabajo', 'tsCantidades', 'tsTw', 'tsTh', 'tsPoses', 'tsMicroTipo', 'tsMicroW', 'tsMicroH', 'tsMicroPrecio', 'tsPreimp', 'tsPruebas', 'tsFlete', 'tsOtro', 'tsPorCaja', 'tsCajaPrecio', 'tsNumero', 'tsSacabocado', 'tsCunoMolde', 'tsCajaL', 'tsCajaA', 'tsCajaH', 'tsDesbarbado', 'tsVentana', 'tsArmado', 'tsEmpaque', 'tsPaginas', 'tsPagsCara', 'tsTapaPoses', 'tsTroqGuarda', 'tsTroqFondo', 'tsTroqBocas', 'tsTroqArm'].forEach(id => $(id).value = '');
-  $('tsTroqCierre').value = 'opuesto'; $('tsTroqLeng').value = '15'; $('tsTroqPeg').value = '15'; $('tsTroqSalto').value = '4'; $('tsTroqEnc').checked = true; uTroq = 'mm'; uPapel = 'cm';
+  $('tsTroqCierre').value = 'opuesto'; $('tsTroqLeng').value = '15'; $('tsTroqPeg').value = '15'; $('tsTroqSalto').value = '4'; $('tsTroqEnc').checked = true; uTroq = 'mm'; uPapel = 'cm'; pantones = []; pintarPantones();
   $('tsFecha').value = fechaAuto = hoy(); $('tsDesc').value = '0'; abierto = null; aplicarDefaults(true); margenCant = {}; pintarMargenes.clave = null; microPlanchas = {}; pintarPlanchas.clave = null; $('tsMicroPor').value = 'm2'; $('tsSacabocadoSuma').checked = true;
   for (const k in termSel) delete termSel[k]; maquinaFija = null; gramajeCalc = tapaGramajeCalc = null; abiertoCerrado = false; pintarTerminaciones();
   $('tsClienteWrap').hidden = true; $('tsCorteWrap').hidden = true; $('tsGuardar').textContent = 'Guardar presupuesto';

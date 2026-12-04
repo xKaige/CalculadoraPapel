@@ -132,6 +132,21 @@ export function presupuestar(e) {
 // ctx: { tapa, interior } → { cant, pm, maqW, maqH } sobre los que se cobra cada terminación
 function cerrar(e, r, L, add, faltas, ctx) {
   const cant = r.cant, pm = ctx.interior.pm;
+  // Tintas especiales (Pantone): kilos estimados por superficie impresa × cobertura × consumo, con un mínimo.
+  // Los colores de proceso no se cobran acá (ya van en postura y millar).
+  r.pantones = [];
+  const ti = e.tinta || {};
+  for (const x of e.pantones || []) {
+    const c = ctx.interior, lados = x.lado === 'FD' ? 2 : 1;
+    const m2 = (c.maqW || 0) * (c.maqH || 0) / 1e4 * (c.pm || 0) * lados;
+    const cob = x.cob != null ? x.cob : (ti.cobertura || 0);
+    const est = m2 * cob / 100 * (ti.consumo || 0) / 1000;
+    const kg = x.kg > 0 ? x.kg : Math.max(ti.minKg || 0, Math.ceil(est * 10) / 10);
+    const precio = aPesos(x.precio || 0, x.moneda, e.dolar, faltas);
+    const lav = ti.lavado || 0;
+    r.pantones.push({ nombre: x.nombre, est, kg, manual: x.kg > 0 });
+    add('Tintas especiales', x.nombre || 'Pantone', `${fmt(kg, 1)} kg × ${fmt(precio)}${lav ? ` + lavado ${fmt(lav)}` : ''}${x.kg > 0 ? '' : ` (consumo estimado ${fmt(est, 2)} kg)`}`, kg * precio + lav);
+  }
   for (const t of e.terminaciones || []) {
     const c = t.parte === 'interior' ? ctx.interior : ctx.tapa;
     const lados = t.lados > 1 ? 2 : 1;

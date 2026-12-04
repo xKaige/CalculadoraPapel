@@ -77,11 +77,11 @@
   header p { margin: 0 0 20px; color: var(--muted); font-size: .95rem; }
 
   /* Pestañas de herramientas: una barra única con segmentos (mismo estilo que el selector cm / mm) */
-  .tabs { display: flex; gap: 2px; padding: 3px; width: fit-content; max-width: 100%; overflow-x: auto; scrollbar-width: none;
+  .tabs { display: flex; gap: 2px; padding: 3px; width: 100%; overflow-x: auto; scrollbar-width: none;
     background: var(--card); border: 1px solid var(--line); border-radius: 11px; margin-bottom: 16px; }
   .tabs::-webkit-scrollbar { display: none; }
   .tab {
-    flex: 0 0 auto;
+    flex: 1 0 auto;   /* se reparten el ancho: la barra llega de borde a borde */
     border: 0;
     background: transparent;
     color: var(--muted);
@@ -186,6 +186,13 @@
   .ts-sug-f:first-of-type { border-top: 0; }
   .ts-sug-f .btn.small { padding: 3px 10px; font-size: .76rem; flex: none; }
   .ts-check-chico { font-size: .82rem; margin-top: 6px; color: var(--muted); }
+  .ts-pan { border: 1px dashed var(--line); border-radius: 12px; padding: 10px 12px; }
+  .ts-pan-tit { margin-bottom: 6px; } .ts-pan-tit small { display: block; margin-top: 2px; }
+  .ts-pan-fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px 10px; align-items: end; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .ts-pan-fila .full { grid-column: 1 / -1; } .ts-pan-fila label { font-size: .78rem; }
+  .ts-pan-acc { display: flex; justify-content: flex-end; }
+  .ts-pan-info { margin: 0; font-size: .8rem; }
+  #tsPanAdd { margin-top: 8px; }
   .ts-troq { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 0; color: var(--ink); }
   .ts-troq > summary { cursor: pointer; font-weight: 600; font-size: .92rem; }
   .ts-troq-g { margin-top: 10px; }
