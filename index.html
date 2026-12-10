@@ -215,6 +215,10 @@
   @container (max-width: 470px) { .fl-tabla td.fl-hor small { display: block; } .fl-tabla td.fl-fecha { width: auto; } .fl-tabla td.fl-h { white-space: normal; } .fl-tabla td, .fl-tabla th { padding-left: 5px; padding-right: 5px; } .fl-tabla td.fl-hor { white-space: normal; } }
   .fl-total .big { font-size: 1.8rem; }
   @media (max-width: 560px) { .fl-total-g { grid-template-columns: 1fr; } }
+  .fl-hora { display: flex; gap: 6px; } .fl-hora input { flex: 1; min-width: 0; } .fl-hora .btn { flex: 0 0 auto; }
+  .fl-curso { color: var(--pinza); font-weight: 600; }
+  @media (max-width: 560px) { #flForm .fl-hcol { grid-column: 1 / -1; } }
+  .fl-tabla .fl-h .btn { white-space: nowrap; }
   .fl-total { margin-top: 14px; }
   .fl-total-g { align-items: end; }
   .res-importe { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }

@@ -18,6 +18,8 @@ const minutos = (e, s) => {
   if (m < 0) m += 24 * 60;
   return m;
 };
+const ahoraHM = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const abierto = f => f.entra && !f.sale;   // llegó pero todavía no se cargó la salida
 const horasTxt = m => `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')} min` : ''}`;
 
 let FB = null, usuario = null, dejar = [];
@@ -31,8 +33,8 @@ sec.innerHTML = `
     <form id="flForm" class="grid" autocomplete="off">
       <div><label for="flFecha">Fecha</label><input id="flFecha" type="date" required></div>
       <div><label for="flDetalle">Detalle <small class="estado">(opcional)</small></label><input id="flDetalle" placeholder="Ej. entrega Kiosco Don Pepe" style="padding-right:12px"></div>
-      <div><label for="flEntra">Hora que entró</label><input id="flEntra" type="time" required></div>
-      <div><label for="flSale">Hora que salió</label><input id="flSale" type="time" required></div>
+      <div class="fl-hcol"><label for="flEntra">Hora que entró</label><div class="fl-hora"><input id="flEntra" type="time" required><button type="button" class="btn small" data-ahora="flEntra">Ahora</button></div></div>
+      <div class="fl-hcol"><label for="flSale">Hora que salió <small class="estado">(se puede cargar después)</small></label><div class="fl-hora"><input id="flSale" type="time"><button type="button" class="btn small" data-ahora="flSale">Ahora</button></div></div>
       <div class="full estado" id="flHorasForm"></div>
       <div class="full actions" style="margin:0">
         <button type="submit" class="btn primary" id="flGuardar">Agregar viaje</button>
@@ -77,25 +79,28 @@ function pintar() {
       const m = minutos(f.entra, f.sale);
       return `<tr class="tsr${editando === f.id ? ' editando' : ''}" data-id="${f.id}" tabindex="0" title="Tocá para editar">
         <td class="fl-fecha"><b>${fechaTxt(f.fecha)}</b> <small class="estado">${diaSem(f.fecha)}</small>${f.detalle ? `<span class="tsr-trab">${esc(f.detalle)}</span>` : ''}</td>
-        <td class="fl-hor">${esc(f.entra)} → ${esc(f.sale)}${f.entra && f.sale && f.sale < f.entra ? ' <small class="estado">(+1 día)</small>' : ''}</td>
-        <td class="r fl-h"><b>${horasTxt(m)}</b></td>
-        <td class="r"><input type="checkbox" data-pagado ${f.pagado ? 'checked' : ''} aria-label="Pagado"></td>
+        <td class="fl-hor">${abierto(f) ? `${esc(f.entra)} → <span class="fl-curso">en curso</span>` : `${esc(f.entra)} → ${esc(f.sale)}${f.sale < f.entra ? ' <small class="estado">(+1 día)</small>' : ''}`}</td>
+        <td class="r fl-h">${abierto(f) ? `<button type="button" class="btn small primary" data-salida title="Cargar la salida con la hora actual">Salió ahora</button>` : `<b>${horasTxt(m)}</b>`}</td>
+        <td class="r">${abierto(f) ? '' : `<input type="checkbox" data-pagado ${f.pagado ? 'checked' : ''} aria-label="Pagado">`}</td>
       </tr>`;
     }).join('')}</tbody></table>`;
   }
   totales();
 }
 function totales() {
-  const l = visibles(), m = l.reduce((a, f) => a + minutos(f.entra, f.sale), 0), h = m / 60;
+  const todos = visibles(), l = todos.filter(f => !abierto(f)), enCurso = todos.length - l.length, m = l.reduce((a, f) => a + minutos(f.entra, f.sale), 0), h = m / 60;
   $('flTotHoras').textContent = l.length ? horasTxt(m) : '—';
-  $('flTotDet').textContent = l.length ? `${fmt(h, 2)} horas · ${l.length} viaje${l.length === 1 ? '' : 's'}${filtro === 'pendientes' ? ' sin pagar' : filtro === 'pagados' ? ' pagados' : ''}` : '';
+  $('flTotDet').textContent = (l.length ? `${fmt(h, 2)} horas · ${l.length} viaje${l.length === 1 ? '' : 's'}${filtro === 'pendientes' ? ' sin pagar' : filtro === 'pagados' ? ' pagados' : ''}` : '')
+    + (enCurso ? `${l.length ? ' · ' : ''}${enCurso} en curso (se suma cuando cargues la salida)` : '');
   $('flImporte').textContent = l.length && precioHora > 0 ? pesos(h * precioHora) : '—';
   if (document.activeElement !== $('flPrecio')) $('flPrecio').value = precioHora > 0 ? fmt(precioHora, 2) : '';
   $('flMarcarPagado').hidden = !(filtro === 'pendientes' && l.length);
+  const b = $('flMarcarPagado'); if (b.dataset.ok !== '1') b.textContent = enCurso ? 'Marcar como pagados (sin los que están en curso)' : 'Marcar estos viajes como pagados';
 }
 function horasForm() {
   const m = minutos($('flEntra').value, $('flSale').value);
-  $('flHorasForm').textContent = $('flEntra').value && $('flSale').value ? `Horas de este viaje: ${horasTxt(m)}${$('flSale').value < $('flEntra').value ? ' (salió al día siguiente)' : ''}` : '';
+  $('flHorasForm').textContent = $('flEntra').value && $('flSale').value ? `Horas de este viaje: ${horasTxt(m)}${$('flSale').value < $('flEntra').value ? ' (salió al día siguiente)' : ''}`
+    : $('flEntra').value ? 'Sin hora de salida: el viaje queda "en curso" y se suma cuando la cargues.' : '';
 }
 function limpiar() {
   editando = null; $('flForm').reset(); $('flFecha').value = hoyISO();
@@ -107,11 +112,11 @@ $('flForm').addEventListener('submit', async e => {
   e.preventDefault();
   if (!usuario) return;
   const d = { fecha: $('flFecha').value, entra: $('flEntra').value, sale: $('flSale').value, detalle: $('flDetalle').value.trim() };
-  if (!d.fecha || !d.entra || !d.sale) return;
-  if (d.entra === d.sale) { msg('La hora de salida es igual a la de entrada.'); return; }
+  if (!d.fecha || !d.entra) return;
+  if (d.sale && d.entra === d.sale) { msg('La hora de salida es igual a la de entrada.'); return; }
   try {
     if (editando) { await FB.fb.updateDoc(FB.fb.doc(col(), editando), d); msg('Viaje actualizado.'); }
-    else { await FB.fb.addDoc(col(), { ...d, pagado: false, creado: FB.fb.serverTimestamp() }); msg('Viaje agregado: ' + horasTxt(minutos(d.entra, d.sale)) + '.'); }
+    else { await FB.fb.addDoc(col(), { ...d, pagado: false, creado: FB.fb.serverTimestamp() }); msg(d.sale ? 'Viaje agregado: ' + horasTxt(minutos(d.entra, d.sale)) + '.' : `Entrada a las ${d.entra} guardada. Cuando se vaya, tocá "Salió ahora" o editá el viaje.`); }
     const f = d.fecha; limpiar(); $('flFecha').value = f;   // la fecha queda, por si carga varios del mismo día
   } catch (err) { msg('No se pudo guardar: ' + (err.code || err.message)); }
 });
@@ -123,6 +128,7 @@ $('flBorrar').addEventListener('click', async () => {
   await FB.fb.deleteDoc(FB.fb.doc(col(), editando)); msg('Viaje borrado.'); limpiar();
 });
 ['flEntra', 'flSale'].forEach(id => $(id).addEventListener('input', horasForm));
+$('flForm').addEventListener('click', e => { const b = e.target.closest('[data-ahora]'); if (!b) return; $(b.dataset.ahora).value = ahoraHM(); horasForm(); });
 
 $('flLista').addEventListener('change', e => {
   if (!e.target.matches('[data-pagado]')) return;
@@ -131,6 +137,11 @@ $('flLista').addEventListener('change', e => {
 });
 $('flLista').addEventListener('click', e => {
   if (e.target.matches('[data-pagado]')) return;
+  if (e.target.closest('[data-salida]')) {
+    const id = e.target.closest('tr').dataset.id, f = fletes.find(x => x.id === id), h = ahoraHM();
+    FB.fb.updateDoc(FB.fb.doc(col(), id), { sale: h }).then(() => msg(`Salida a las ${h}: ${horasTxt(minutos(f.entra, h))}.`));
+    return;
+  }
   const tr = e.target.closest('tr.tsr'); if (!tr) return;
   const f = fletes.find(x => x.id === tr.dataset.id); if (!f) return;
   editando = f.id;
@@ -151,7 +162,7 @@ $('flPrecio').addEventListener('input', () => {
   $('flPrecio')._t = setTimeout(() => { if (usuario) FB.fb.setDoc(FB.fb.doc(FB.db, 'usuarios', usuario.uid, 'config', 'flete'), { precioHora }, { merge: true }).catch(() => {}); }, 600);
 });
 $('flMarcarPagado').addEventListener('click', async () => {
-  const l = visibles(); if (!l.length) return;
+  const l = visibles().filter(f => !abierto(f)); if (!l.length) return;
   const b = $('flMarcarPagado');
   if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = `¿Marcar ${l.length} viaje${l.length === 1 ? '' : 's'} como pagado${l.length === 1 ? '' : 's'}? Tocá de nuevo`; return; }
   b.dataset.ok = ''; b.textContent = 'Marcar estos viajes como pagados';
