@@ -195,6 +195,17 @@
   .ts-sug-f .btn.small { padding: 3px 10px; font-size: .76rem; flex: none; }
   .ts-check-chico { font-size: .82rem; margin-top: 6px; color: var(--muted); }
   /* Colores especiales: plegable; adentro una fila por Pantone */
+  .fl-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 22px 0 10px; }
+  .fl-filtro { display: inline-flex; width: auto; } .fl-filtro button { padding: 6px 12px; font-size: .85rem; }
+  .fl-tabla td { vertical-align: top; }
+  .fl-tabla td.fl-fecha { width: 55%; white-space: normal; }
+  .fl-tabla td.fl-hor, .fl-tabla td.fl-h { white-space: nowrap; }
+  .fl-tabla input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+  @container (max-width: 470px) { .fl-tabla td.fl-hor small { display: block; } .fl-tabla td.fl-fecha { width: auto; } .fl-tabla td.fl-h { white-space: normal; } .fl-tabla td, .fl-tabla th { padding-left: 5px; padding-right: 5px; } .fl-tabla td.fl-hor { white-space: normal; } }
+  .fl-total .big { font-size: 1.8rem; }
+  @media (max-width: 560px) { .fl-total-g { grid-template-columns: 1fr; } }
+  .fl-total { margin-top: 14px; }
+  .fl-total-g { align-items: end; }
   .res-importe { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
   .res-importe .big { font-size: 1.6rem; }
   .ts-pan { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
@@ -715,6 +726,7 @@
     <button class="tab" role="tab" data-tool="peso-papel" aria-selected="false">Peso de papel</button>
     <button class="tab" role="tab" data-tool="clientes" aria-selected="false">Clientes</button>
     <button class="tab" role="tab" data-tool="produccion" aria-selected="false">Producción</button>
+    <button class="tab" role="tab" data-tool="flete" aria-selected="false">Flete</button>
     <button class="tab" role="tab" data-tool="comparar" aria-selected="false">Comparar</button>
     <button class="tab" role="tab" data-tool="poses" aria-selected="false">Poses por pliego</button>
     <button class="tab" role="tab" data-tool="horas" aria-selected="false">Cálculo de horas</button>
@@ -1099,6 +1111,7 @@
 
   <!-- ===== Herramienta: Producción (tablero por etapas, produccion.js) ===== -->
   <section class="tool card" id="produccion" hidden></section>
+  <section class="tool card" id="flete" hidden></section>
 
   <!-- ===== Herramienta: Comparar orden recibida vs. presupuesto (código en comparar.js) ===== -->
   <section class="tool card" id="comparar" hidden></section>
@@ -2379,6 +2392,7 @@
 <script type="module" src="comparar.js"></script>
 <script type="module" src="clientes.js"></script>
 <script type="module" src="produccion.js"></script>
+<script type="module" src="flete.js"></script>
 <script>
   // Botón sol/luna: alterna modo claro y oscuro y lo recuerda en esta compu
   (function () {
