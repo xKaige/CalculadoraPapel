@@ -208,17 +208,32 @@
   /* Colores especiales: plegable; adentro una fila por Pantone */
   .fl-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 22px 0 10px; }
   .fl-filtro { display: inline-flex; width: auto; } .fl-filtro button { padding: 6px 12px; font-size: .85rem; }
-  .fl-tabla td { vertical-align: top; }
-  .fl-tabla td.fl-fecha { width: 55%; white-space: normal; }
-  .fl-tabla td.fl-hor, .fl-tabla td.fl-h { white-space: nowrap; }
-  .fl-tabla input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
-  @container (max-width: 470px) { .fl-tabla td.fl-hor small { display: block; } .fl-tabla td.fl-fecha { width: auto; } .fl-tabla td.fl-h { white-space: normal; } .fl-tabla td, .fl-tabla th { padding-left: 5px; padding-right: 5px; } .fl-tabla td.fl-hor { white-space: normal; } }
+  .fl-lista { display: flex; flex-direction: column; }
+  .fl-item { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .fl-item:last-child { border-bottom: 0; }
+  .fl-item:hover { background: var(--hover); }
+  .fl-item.editando { background: var(--accent-soft); }
+  .fl-cal { display: flex; flex-direction: column; align-items: center; line-height: 1.05; border: 1px solid var(--line); border-radius: 10px; padding: 5px 0 6px; background: var(--card); }
+  .fl-cal-d, .fl-cal-m { font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .fl-cal b { font-size: 1.35rem; font-weight: 700; color: var(--ink); margin: 1px 0; }
+  .fl-item.curso .fl-cal { border-color: var(--pinza); }
+  .fl-horario { display: flex; align-items: baseline; gap: 8px; font-family: "JetBrains Mono", monospace; font-variant-numeric: tabular-nums; font-size: 1.05rem; font-weight: 600; flex-wrap: wrap; }
+  .fl-hh { white-space: nowrap; }
+  .fl-flecha { color: var(--muted); font-weight: 400; margin: 0 7px; }
+  .fl-curso { font-family: Inter, system-ui, sans-serif; font-size: .9rem; }
+  .fl-mas1 { font-family: inherit; font-size: .72rem; color: var(--pinza); border: 1px solid currentColor; border-radius: 999px; padding: 0 6px; font-weight: 500; }
+  .fl-detalle { color: var(--muted); font-size: .84rem; margin-top: 3px; overflow-wrap: anywhere; }
+  .fl-der { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .fl-horas { font-family: "JetBrains Mono", monospace; font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 8px; padding: 3px 9px; white-space: nowrap; }
+  .fl-pag { display: flex; align-items: center; gap: 5px; font-size: .76rem; color: var(--muted); cursor: pointer; margin: 0; }
+  .fl-pag input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+  .fl-der .btn { white-space: nowrap; }
+  @media (max-width: 420px) { .fl-item { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 10px; padding: 10px 8px; } .fl-horario { font-size: .98rem; gap: 6px; } }
   .fl-total .big { font-size: 1.8rem; }
   @media (max-width: 560px) { .fl-total-g { grid-template-columns: 1fr; } }
   .fl-hora { display: flex; gap: 6px; } .fl-hora input { flex: 1; min-width: 0; } .fl-hora .btn { flex: 0 0 auto; }
   .fl-curso { color: var(--pinza); font-weight: 600; }
   @media (max-width: 560px) { #flForm .fl-hcol { grid-column: 1 / -1; } }
-  .fl-tabla .fl-h .btn { white-space: nowrap; }
   .fl-total { margin-top: 14px; }
   .fl-total-g { align-items: end; }
   .res-importe { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }

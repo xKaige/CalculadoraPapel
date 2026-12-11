@@ -8,6 +8,7 @@ const num = v => { let s = String(v ?? '').trim().replace(/\s/g, ''); if (s.incl
 const fechaTxt = f => f ? f.split('-').reverse().join('/') : '';
 const hoyISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const diaSem = f => f ? DIAS[new Date(f + 'T12:00:00').getDay()] : '';
 
 // Minutos entre entrada y salida (si salió después de medianoche, se suma un día)
@@ -75,15 +76,20 @@ function pintar() {
   if (!l.length) {
     $('flLista').innerHTML = `<div class="pl-vacio">${fletes.length ? (filtro === 'pendientes' ? 'No hay viajes sin pagar.' : 'No hay viajes en esta vista.') : 'Todavía no cargaste viajes. Completá el formulario de arriba.'}</div>`;
   } else {
-    $('flLista').innerHTML = `<table class="ts-tabla fl-tabla"><thead><tr><th>Fecha</th><th>Horario</th><th class="r">Horas</th><th class="r" title="Pagado">Pag.</th></tr></thead><tbody>${l.map(f => {
-      const m = minutos(f.entra, f.sale);
-      return `<tr class="tsr${editando === f.id ? ' editando' : ''}" data-id="${f.id}" tabindex="0" title="Tocá para editar">
-        <td class="fl-fecha"><b>${fechaTxt(f.fecha)}</b> <small class="estado">${diaSem(f.fecha)}</small>${f.detalle ? `<span class="tsr-trab">${esc(f.detalle)}</span>` : ''}</td>
-        <td class="fl-hor">${abierto(f) ? `${esc(f.entra)} → <span class="fl-curso">en curso</span>` : `${esc(f.entra)} → ${esc(f.sale)}${f.sale < f.entra ? ' <small class="estado">(+1 día)</small>' : ''}`}</td>
-        <td class="r fl-h">${abierto(f) ? `<button type="button" class="btn small primary" data-salida title="Cargar la salida con la hora actual">Salió ahora</button>` : `<b>${horasTxt(m)}</b>`}</td>
-        <td class="r">${abierto(f) ? '' : `<input type="checkbox" data-pagado ${f.pagado ? 'checked' : ''} aria-label="Pagado">`}</td>
-      </tr>`;
-    }).join('')}</tbody></table>`;
+    // Lista de viajes: fecha tipo calendario (día de la semana, número y mes), horario alineado, horas y pagado
+    $('flLista').innerHTML = `<div class="fl-lista">${l.map(f => {
+      const m = minutos(f.entra, f.sale), [, mes, dia] = (f.fecha || '--').split('-');
+      return `<div class="fl-item tsr${editando === f.id ? ' editando' : ''}${abierto(f) ? ' curso' : ''}" data-id="${f.id}" tabindex="0" role="button" title="Tocá para editar">
+        <div class="fl-cal"><span class="fl-cal-d">${diaSem(f.fecha)}</span><b>${+dia || ''}</b><span class="fl-cal-m">${MESES[+mes - 1] || ''}</span></div>
+        <div class="fl-mid">
+          <div class="fl-horario"><span class="fl-hh">${esc(f.entra)}<span class="fl-flecha">→</span>${abierto(f) ? '<span class="fl-curso">en curso</span>' : esc(f.sale)}</span>${!abierto(f) && f.sale < f.entra ? '<small class="fl-mas1">+1 día</small>' : ''}</div>
+          ${f.detalle ? `<div class="fl-detalle">${esc(f.detalle)}</div>` : ''}
+        </div>
+        <div class="fl-der">${abierto(f)
+          ? '<button type="button" class="btn small primary" data-salida title="Cargar la salida con la hora actual">Salió ahora</button>'
+          : `<span class="fl-horas">${horasTxt(m)}</span><label class="fl-pag"><input type="checkbox" data-pagado ${f.pagado ? 'checked' : ''}> pagado</label>`}</div>
+      </div>`;
+    }).join('')}</div>`;
   }
   totales();
 }
@@ -132,17 +138,18 @@ $('flForm').addEventListener('click', e => { const b = e.target.closest('[data-a
 
 $('flLista').addEventListener('change', e => {
   if (!e.target.matches('[data-pagado]')) return;
-  const id = e.target.closest('tr').dataset.id;
+  const id = e.target.closest('.fl-item').dataset.id;
   FB.fb.updateDoc(FB.fb.doc(col(), id), { pagado: e.target.checked });
 });
 $('flLista').addEventListener('click', e => {
   if (e.target.matches('[data-pagado]')) return;
   if (e.target.closest('[data-salida]')) {
-    const id = e.target.closest('tr').dataset.id, f = fletes.find(x => x.id === id), h = ahoraHM();
+    const id = e.target.closest('.fl-item').dataset.id, f = fletes.find(x => x.id === id), h = ahoraHM();
     FB.fb.updateDoc(FB.fb.doc(col(), id), { sale: h }).then(() => msg(`Salida a las ${h}: ${horasTxt(minutos(f.entra, h))}.`));
     return;
   }
-  const tr = e.target.closest('tr.tsr'); if (!tr) return;
+  if (e.target.closest('.fl-pag')) return;
+  const tr = e.target.closest('.fl-item'); if (!tr) return;
   const f = fletes.find(x => x.id === tr.dataset.id); if (!f) return;
   editando = f.id;
   $('flFecha').value = f.fecha || ''; $('flEntra').value = f.entra || ''; $('flSale').value = f.sale || ''; $('flDetalle').value = f.detalle || '';
@@ -151,7 +158,7 @@ $('flLista').addEventListener('click', e => {
   horasForm(); pintar();
   sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
-$('flLista').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('tr.tsr')) { e.preventDefault(); e.target.click(); } });
+$('flLista').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.fl-item')) { e.preventDefault(); e.target.click(); } });
 $('flFiltro').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   filtro = b.dataset.f; try { localStorage.setItem('pliego-flete-filtro', filtro); } catch (_) {} pintar();
