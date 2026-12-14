@@ -1438,6 +1438,13 @@ function botonPapel(r) {
   if (!pa) return '<button type="button" class="btn small" data-acc="pedido">Pedir papel</button>';
   return `<span class="tsr-papel ${pa.cls}" title="Según la Planilla de pedidos">Papel: ${esc(pa.txt)}</span><button type="button" class="btn small" data-acc="ver-pedido" data-pid="${esc(pa.regs[0].id)}">Ver en Pedidos</button>`;
 }
+// Hace cuántos días se hizo/pasó el presupuesto (por su fecha)
+function diasDesde(f) {
+  if (!f || !/^\d{4}-\d{2}-\d{2}$/.test(f)) return null;
+  const [a, m, d] = f.split('-').map(Number), hoy = new Date();
+  return Math.round((new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()) - new Date(a, m - 1, d)) / 864e5);
+}
+const haceTxt = n => n <= 0 ? 'hoy' : n === 1 ? 'ayer' : `hace ${n} días`;
 function detalleFila(r) {
   const acciones = pidiendo === r.id
     ? `<span class="estado">Pedir papel para:</span>${(r.resumen || []).map((x, i) => `<button type="button" class="btn small" data-acc="pedido-cant" data-i="${i}">${fmt(x.cant, 0)} ej.</button>`).join('')}<button type="button" class="btn small" data-acc="no">Cancelar</button>`
@@ -1469,8 +1476,8 @@ function pintarLista() {
       const p = r.resumen?.[0], est = r.estado || 'Pendiente', ab = expandido === r.id;
       return `<tr class="tsr${ab ? ' ab' : ''}${abierto === r.id ? ' editando' : ''}" data-id="${r.id}" tabindex="0" aria-expanded="${ab}">
         <td class="mono">${esc(r.numero)}</td>
-        <td class="mono c-fecha">${esc(fechaTxt(r.fecha).slice(0, 5))}</td>
-        <td class="c-cli"><div class="tsr-l1"><b title="${esc(r.cliente || '')}">${esc(r.cliente || 'Sin cliente')}</b>${abierto === r.id ? '<small class="tsr-ed">abierto arriba</small>' : ''}${avisoDolar(r) ? '<small class="tsr-dol" title="El dólar subió desde que se hizo">US$ ↑</small>' : ''}</div>${(() => { const tp = r.tipo === 'revista' ? 'editorial' : r.tipo === 'pack' ? 'packaging' : ''; return r.trabajo || tp ? `<span class="tsr-trab" title="${esc([r.trabajo, tp && '(' + tp + ')'].filter(Boolean).join(' '))}">${esc(r.trabajo || '')}${tp ? ` <small>(${tp})</small>` : ''}</span>` : ''; })()}<small class="tsr-sub"><span class="tsr-sub-est"><span class="tsr-est-m ${claseEstado(est)}">${est}</span> · </span>${esc(fechaTxt(r.fecha))}</small></td>
+        <td class="mono c-fecha">${esc(fechaTxt(r.fecha).slice(0, 5))}${diasDesde(r.fecha) != null ? `<small class="tsr-hace">${haceTxt(diasDesde(r.fecha))}</small>` : ''}</td>
+        <td class="c-cli"><div class="tsr-l1"><b title="${esc(r.cliente || '')}">${esc(r.cliente || 'Sin cliente')}</b>${abierto === r.id ? '<small class="tsr-ed">abierto arriba</small>' : ''}${avisoDolar(r) ? '<small class="tsr-dol" title="El dólar subió desde que se hizo">US$ ↑</small>' : ''}${est === 'Pendiente' && diasDesde(r.fecha) >= 7 ? `<small class="tsr-viejo" title="Pendiente desde el ${esc(fechaTxt(r.fecha))}: conviene llamar al cliente">${haceTxt(diasDesde(r.fecha))}</small>` : ''}</div>${(() => { const tp = r.tipo === 'revista' ? 'editorial' : r.tipo === 'pack' ? 'packaging' : ''; return r.trabajo || tp ? `<span class="tsr-trab" title="${esc([r.trabajo, tp && '(' + tp + ')'].filter(Boolean).join(' '))}">${esc(r.trabajo || '')}${tp ? ` <small>(${tp})</small>` : ''}</span>` : ''; })()}<small class="tsr-sub"><span class="tsr-sub-est"><span class="tsr-est-m ${claseEstado(est)}">${est}</span> · </span>${esc(fechaTxt(r.fecha))}${diasDesde(r.fecha) != null ? ' · ' + haceTxt(diasDesde(r.fecha)) : ''}</small></td>
         <td class="mono r c-cant">${p ? fmt(p.cant, 0) + ' ej.' : '—'}${(r.resumen || []).length > 1 ? ` <small>+${r.resumen.length - 1}</small>` : ''}</td>
         <td class="mono r">${p ? '$ ' + fmt(p.total, 0) : '—'}</td>
         <td class="c-est"><span class="tsr-est ${claseEstado(est)}">${est}</span></td>

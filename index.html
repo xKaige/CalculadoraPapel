@@ -473,8 +473,12 @@
   .cl-tabla .cl-pres { margin: 6px 0; }
   .tsr-l1 { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
   /* nada se corta: si no entra en una línea, baja a la siguiente */
-  .tsr-l1 > b { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+  .tsr-l1 { flex-wrap: wrap; row-gap: 2px; }
+  .tsr-l1 > b { white-space: normal; overflow-wrap: break-word; min-width: 0; }
+  .ts-tabla-pres .tsr-sub { white-space: normal; }
   .tsr-l1 > small { flex-shrink: 0; margin-left: 0 !important; }
+  .tsr-hace { display: block; font-family: Inter, system-ui, sans-serif; font-size: .7rem; color: var(--muted); white-space: nowrap; }
+  .tsr-l1 > small.tsr-viejo, .tsr-viejo { color: var(--pinza) !important; font-weight: 600; border: 1px solid currentColor; border-radius: 999px; padding: 0 7px; font-size: .72rem; white-space: nowrap; }
   .tsr-trab { display: block; margin-top: 1px; color: var(--muted); font-size: .82rem; white-space: normal; overflow-wrap: anywhere; }
   .ts-tabla-pres td.c-cli { white-space: normal; padding-top: 7px; padding-bottom: 7px; }
   .tsr-est { display: inline-block; min-width: 84px; text-align: center; font-size: .74rem; border: 1px solid currentColor; border-radius: 999px; padding: 1px 9px; color: var(--muted); }
@@ -738,7 +742,7 @@
       </button>
       <span class="nombre" id="cuentaNombre"></span>
       <img id="cuentaFoto" alt="" hidden referrerpolicy="no-referrer">
-      <button type="button" class="btn small btn-taller" id="btnTaller" hidden title="Compartir los datos con el taller">Taller</button>
+      <button type="button" class="btn small btn-taller" id="btnTaller" hidden title="Taller compartido y copias de seguridad">Taller</button>
       <button type="button" class="btn small" id="btnSalir" hidden>Salir</button>
     </div>
   </header>
@@ -2373,14 +2377,54 @@
     b.hidden = !F.cuenta;
     b.classList.toggle('compartido', !!enTaller);
     b.textContent = enTaller ? 'Taller: ' + (comp.nombre || 'compartido').split(' ')[0] : 'Taller';
-    b.title = enTaller ? 'Estás viendo los datos compartidos de ' + (comp.nombre || 'otra cuenta') : 'Compartir los datos con el taller';
+    b.title = enTaller ? 'Estás viendo los datos compartidos de ' + (comp.nombre || 'otra cuenta') : 'Taller compartido y copias de seguridad';
   }
   window.addEventListener('pliego-auth', () => { botonTaller(); escucharMiembros(); pintarTaller(); });
   $('btnTaller').addEventListener('click', () => {
     if (!tlDlg) {
       tlDlg = document.createElement('dialog'); tlDlg.className = 'tl-dlg';
-      tlDlg.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 class="sec">Taller compartido</h2><button type="button" class="btn small" data-cerrar aria-label="Cerrar">✕</button></div><div id="tlCuerpo"></div><p class="estado" id="tlMsg" aria-live="polite"></p>`;
+      tlDlg.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 class="sec">Taller y copias</h2><button type="button" class="btn small" data-cerrar aria-label="Cerrar">✕</button></div><div id="tlCuerpo"></div><p class="estado" id="tlMsg" aria-live="polite"></p>
+        <div class="tl-sec">
+          <h3 class="sec" style="margin:0 0 4px">Copia de seguridad</h3>
+          <p class="estado">Baja todo a un Excel: presupuestos, pedidos, clientes, producción, órdenes, flete, horas y configuración. Si algún día se pierde algo, cargás ese mismo Excel acá y vuelve como estaba.</p>
+          <div class="actions" style="margin:6px 0 0"><button type="button" class="btn primary small" data-copia="bajar">Descargar copia (Excel)</button><button type="button" class="btn small" data-copia="subir">Restaurar desde una copia…</button></div>
+          <input type="file" id="tlArchivo" accept=".xlsx" hidden>
+          <div id="tlRestaurar"></div>
+          <p class="estado" id="tlCopiaMsg" aria-live="polite"></p>
+        </div>`;
       document.body.appendChild(tlDlg);
+      // ----- Copia de seguridad -----
+      let aRestaurar = null;
+      const copiaMsg = t => tlDlg.querySelector('#tlCopiaMsg').textContent = t;
+      tlDlg.querySelector('#tlArchivo').addEventListener('change', async e => {
+        const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+        copiaMsg('Leyendo la copia…'); tlDlg.querySelector('#tlRestaurar').innerHTML = '';
+        try {
+          const R = await import('./respaldo.js'), r = await R.leerRespaldo(f);
+          aRestaurar = r.docs;
+          tlDlg.querySelector('#tlRestaurar').innerHTML = `<div class="aviso" style="margin-top:8px"><b>${esc(f.name)}</b><br>${Object.entries(r.resumen).map(([k, n]) => `${esc(k)}: ${n}`).join(' · ') || 'vacía'}<br><span class="estado">Se vuelven a cargar estos datos tal como estaban en la copia. Si alguno se cambió después, vuelve a como estaba en la copia; lo que cargaste después y no está en la copia no se toca.</span>
+            <div class="actions" style="margin:8px 0 0"><button type="button" class="btn primary small" data-copia="confirmar">Restaurar ${r.docs.length} registros</button><button type="button" class="btn small" data-copia="cancelar">Cancelar</button></div></div>`;
+          copiaMsg('');
+        } catch (err) { copiaMsg(err.message || String(err)); }
+      });
+      tlDlg.addEventListener('click', async e => {
+        const c = e.target.closest('[data-copia]'); if (!c) return;
+        const F = window.pliegoFB;
+        if (!F?.user) { copiaMsg('Ingresá con Google para usar las copias.'); return; }
+        const a = c.dataset.copia;
+        if (a === 'bajar') {
+          c.disabled = true;
+          try { const R = await import('./respaldo.js'), n = await R.exportarRespaldo(F, copiaMsg); copiaMsg('Copia descargada: ' + Object.entries(n).filter(([, v]) => v).map(([k, v]) => `${k} ${v}`).join(' · ') + '.'); }
+          catch (err) { copiaMsg('No se pudo hacer la copia: ' + (err.message || err)); }
+          c.disabled = false;
+        } else if (a === 'subir') tlDlg.querySelector('#tlArchivo').click();
+        else if (a === 'cancelar') { aRestaurar = null; tlDlg.querySelector('#tlRestaurar').innerHTML = ''; copiaMsg(''); }
+        else if (a === 'confirmar' && aRestaurar) {
+          c.disabled = true;
+          try { const R = await import('./respaldo.js'); await R.restaurarRespaldo(F, aRestaurar, copiaMsg); copiaMsg(`Listo: se restauraron ${aRestaurar.length} registros.`); tlDlg.querySelector('#tlRestaurar').innerHTML = ''; aRestaurar = null; }
+          catch (err) { copiaMsg('No se pudo restaurar: ' + (err.code || err.message || err)); c.disabled = false; }
+        }
+      });
       tlDlg.addEventListener('click', async e => {
         if (e.target === tlDlg || e.target.closest('[data-cerrar]')) { tlDlg.close(); return; }
         const q = e.target.closest('[data-quitar]'), es = e.target.closest('[data-espacio]'), u = window.pliegoFB.cuenta;
