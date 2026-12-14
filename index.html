@@ -698,6 +698,11 @@
   .ot-cortes .ot-cortes { margin-top: 2px; list-style: lower-alpha; }
   @media (max-width: 640px) { .ot-guill-in, .ot-cliente { grid-template-columns: 1fr; } .ot-ruta .ot-f { display: none; } }
   .ot-dlg { width: min(920px, calc(100% - 20px)); max-height: calc(100% - 30px); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--ink); padding: 18px; }
+  .link-atajos { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+  .atajos { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: .9rem; }
+  .atajos td { padding: 7px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .atajos td:first-child { white-space: nowrap; padding-right: 14px; }
+  kbd { font-family: "JetBrains Mono", monospace; font-size: .78rem; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; background: var(--card); color: var(--ink); }
   .ot-dlg::backdrop { background: rgba(0,0,0,.55); }
   .ot-dlg-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
   .ot-previas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
@@ -1155,7 +1160,19 @@
     <p>Próximamente: grilla de cartones de montado por número y medida.</p>
   </section>
 
-  <footer>Pliego · Herramientas de imprenta</footer>
+  <footer>Pliego · Herramientas de imprenta · <button type="button" class="link-atajos" id="btnAtajos">Atajos de teclado</button></footer>
+  <dialog class="tl-dlg atajos-dlg" id="atajosDlg">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 class="sec" style="margin:0">Atajos de teclado</h2><button type="button" class="btn small" onclick="this.closest('dialog').close()" aria-label="Cerrar">✕</button></div>
+    <table class="atajos">
+      <tr><td><kbd>Ctrl</kbd> + <kbd>S</kbd></td><td>Guardar lo que estás cargando (presupuesto, pedido, cliente o viaje)</td></tr>
+      <tr><td><kbd>Alt</kbd> + <kbd>N</kbd></td><td>Nuevo: presupuesto nuevo, o limpia el formulario de la pestaña</td></tr>
+      <tr><td><kbd>Alt</kbd> + <kbd>1</kbd> … <kbd>9</kbd></td><td>Ir a una pestaña: 1 Presupuesto, 2 Pedidos, 3 Peso de papel, 4 Clientes, 5 Producción, 6 Flete, 7 Comparar, 8 Poses, 9 Horas</td></tr>
+      <tr><td><kbd>/</kbd></td><td>Ir al buscador de la pestaña</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Cerrar ventanas y menús</td></tr>
+      <tr><td><kbd>?</kbd></td><td>Mostrar esta ayuda</td></tr>
+    </table>
+    <p class="estado">En Mac, <kbd>Ctrl</kbd> también puede ser <kbd>⌘</kbd> y <kbd>Alt</kbd> es <kbd>Opción</kbd>.</p>
+  </dialog>
 </div>
 
 <script>
@@ -1330,6 +1347,46 @@
       }
       try { localStorage.setItem('pliego-pestana', tab.dataset.tool); } catch (e) {}
     });
+  });
+  // ---------- Atajos de teclado ----------
+  const GUARDAR = { presupuesto: 'tsGuardar', planilla: 'plGuardar', clientes: 'clGuardar', flete: 'flGuardar' };
+  const BUSCAR = { presupuesto: 'tsBuscar', planilla: 'plBuscar', clientes: 'clBuscar' };
+  const NUEVO = { presupuesto: 'tsNuevoArriba', planilla: 'plCancelar', clientes: 'clCancelar', flete: 'flCancelar' };
+  const PRIMERO = { planilla: 'plProveedor', clientes: 'clNombre', flete: 'flEntra' };
+  const activa = () => tabs.find(t => t.getAttribute('aria-selected') === 'true')?.dataset.tool;
+  const escribiendo = el => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+  const visible = el => el && !el.hidden && el.offsetParent !== null;
+  const dlgAt = document.getElementById('atajosDlg');
+  document.getElementById('btnAtajos').addEventListener('click', () => dlgAt.showModal());
+  dlgAt.addEventListener('click', e => { if (e.target === dlgAt) dlgAt.close(); });
+  document.addEventListener('keydown', e => {
+    if (e.defaultPrevented || e.isComposing) return;
+    const ctrl = e.ctrlKey || e.metaKey, t = activa();
+    // Ctrl+S: guardar el formulario de la pestaña
+    if (ctrl && !e.altKey && e.code === 'KeyS') {
+      e.preventDefault();
+      const b = document.getElementById(GUARDAR[t]);
+      if (b && !b.disabled) { document.activeElement?.blur?.(); b.click(); }
+      return;
+    }
+    if (document.querySelector('dialog[open]')) return;
+    // Alt+1..9: pestañas en orden
+    if (e.altKey && !ctrl && /^Digit[1-9]$/.test(e.code)) {
+      const tab = tabs[+e.code.slice(5) - 1];
+      if (tab && !tab.disabled) { e.preventDefault(); tab.click(); }
+      return;
+    }
+    // Alt+N: nuevo / limpiar
+    if (e.altKey && !ctrl && e.code === 'KeyN') {
+      e.preventDefault();
+      const b = document.getElementById(NUEVO[t]);
+      if (b && (t === 'presupuesto' || visible(b))) b.click();
+      const f = document.getElementById(PRIMERO[t]); if (f) f.focus();
+      return;
+    }
+    if (ctrl || e.altKey || escribiendo(e.target)) return;
+    if (e.key === '/') { const b = document.getElementById(BUSCAR[t]); if (visible(b)) { e.preventDefault(); b.focus(); b.select?.(); } }
+    else if (e.key === '?') { e.preventDefault(); dlgAt.showModal(); }
   });
   document.addEventListener('animationend', e => { if (e.target.classList?.contains('tool')) e.target.classList.remove('entra-der', 'entra-izq'); });
   // Al recargar (F5) se vuelve a la pestaña en la que estabas
