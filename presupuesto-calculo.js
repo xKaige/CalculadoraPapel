@@ -209,6 +209,12 @@ export function armarFormas(paginas, k, retiracion, colF, colD) {
   const P = Math.max(0, Math.floor(paginas || 0)); k = Math.max(0, Math.floor(k || 0));
   const out = []; if (!P || !k) return out;
   const fyd = colF + colD, una = Math.max(colF, colD);
+  // Una sola cara impresa (4/0, 1/0…): el dorso queda en blanco, así que cada pliego lleva solo las páginas de una cara
+  if (!colF || !colD) {
+    for (let i = 0; i < Math.floor(P / k); i++) out.push({ pags: k, copias: 1, chapas: una, posturas: una, modo: 'simple' });
+    if (P % k) out.push({ pags: P % k, copias: 1, chapas: una, posturas: una, modo: 'simple' });
+    return out;
+  }
   const ret = pags => { const rep = Math.max(1, Math.floor(k / pags)); return { pags, copias: 2 * rep, chapas: una, posturas: una, modo: 'ret' }; };
   if (retiracion) {
     for (let i = 0; i < Math.floor(P / k); i++) out.push(ret(k));
@@ -224,7 +230,7 @@ export function armarFormas(paginas, k, retiracion, colF, colD) {
 export function resumenFormas(formas) {
   const g = [];
   for (const f of formas) { const x = g.find(y => y.pags === f.pags && y.modo === f.modo); if (x) x.n++; else g.push({ ...f, n: 1 }); }
-  return g.map((x, i) => `${x.n} ${i ? 'de' : x.n === 1 ? 'pliego de' : 'pliegos de'} ${x.pags} págs.${x.modo === 'ret' ? ' en retiración' + (x.copias > 2 ? ` (${x.copias} juegos por pliego)` : '') : ''}`).join(' + ');
+  return g.map((x, i) => `${x.n} ${i ? 'de' : x.n === 1 ? 'pliego de' : 'pliegos de'} ${x.pags} págs.${x.modo === 'ret' ? ' en retiración' + (x.copias > 2 ? ` (${x.copias} juegos por pliego)` : '') : x.modo === 'simple' ? ' (solo frente)' : ''}`).join(' + ');
 }
 
 /*
