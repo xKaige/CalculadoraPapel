@@ -256,6 +256,14 @@
   .en-lote { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; overflow: hidden; }
   .en-lote-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 12px; background: var(--hover); }
   .en-lote-cab .btn { margin-left: auto; }
+  .en-remito { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  .en-pill { font-size: .78rem; font-weight: 600; border: 1px solid currentColor; border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+  .en-pill.ok { color: var(--accent); } .en-pill.falta { color: var(--pinza); }
+  .en-remito-in { flex: 1 1 160px; min-width: 0; max-width: 240px; padding: 6px 10px !important; font-size: .86rem; }
+  .en-lote.remitido { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+  .en-lote:not(.remitido) { border-color: color-mix(in srgb, var(--pinza) 55%, var(--line)); }
+  .en-falta { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: var(--pinza); color: #1b1408; font-size: .72rem; font-weight: 700; line-height: 18px; text-align: center; }
+  .en-sel .actions { flex-wrap: wrap; }
   @media (max-width: 420px) { .en-item { grid-template-columns: auto 46px minmax(0, 1fr) auto; gap: 8px; padding: 10px 8px; } .en-tot > div { grid-template-columns: minmax(0, 1fr) auto; } .en-tot > div .estado { grid-column: 1; grid-row: 2; } }
   .fl-total-g { align-items: end; }
   .res-importe { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }

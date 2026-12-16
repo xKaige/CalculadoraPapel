@@ -37,7 +37,7 @@ sec.innerHTML = `
     <div class="fl-cab">
       <h2 class="sec" style="margin:0">Mercadería</h2>
       <div class="mode fl-filtro" role="group" id="enVista" aria-label="Qué ver">
-        <button type="button" data-v="pendientes" aria-pressed="true">Por entregar</button><button type="button" data-v="entregados" aria-pressed="false">Entregados</button>
+        <button type="button" data-v="pendientes" aria-pressed="true">Por entregar</button><button type="button" data-v="entregados" aria-pressed="false">Entregados<span class="en-falta" id="enFaltaN" hidden></span></button>
       </div>
     </div>
     <div class="ts-tabla-box" id="enLista"></div>
@@ -64,6 +64,8 @@ function filaItem(x, conCheck) {
 
 function pintar() {
   document.querySelectorAll('#enVista button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === vista));
+  const faltan = new Set(items.filter(x => x.entregado && !x.remitido).map(x => x.lote || x.id)).size;
+  $('enFaltaN').hidden = !faltan; $('enFaltaN').textContent = faltan; $('enFaltaN').title = `${faltan} entrega${faltan === 1 ? '' : 's'} sin remitir`;
   $('enTrabajos').innerHTML = [...new Set(items.map(x => x.trabajo).filter(Boolean))].map(t => `<option value="${esc(t)}">`).join('');
   if (vista === 'pendientes') {
     const l = items.filter(x => !x.entregado);
@@ -77,7 +79,7 @@ function pintar() {
     if (sel.length) {
       const cajas = sel.reduce((a, x) => a + num(x.cajas), 0), env = sel.reduce((a, x) => a + total(x), 0);
       $('enSel').innerHTML = `<div><b>${sel.length} ítem${sel.length === 1 ? '' : 's'} elegido${sel.length === 1 ? '' : 's'}</b> · ${n0(cajas)} cajas · <b class="en-big">${n0(env)} envases</b></div>
-        <div class="actions" style="margin:0"><button type="button" class="btn primary" id="enEntregar">Cerrar como entregado</button><button type="button" class="btn small" id="enLimpiarSel">Quitar selección</button></div>`;
+        <div class="actions" style="margin:0"><input id="enRemitoSel" placeholder="N° de remito (opcional)" aria-label="Número de remito" class="en-remito-in"><button type="button" class="btn primary" id="enEntregar">Cerrar como entregado</button><button type="button" class="btn small" id="enLimpiarSel">Quitar selección</button></div>`;
     }
     // Totales por trabajo de lo pendiente
     const porT = {};
@@ -90,10 +92,15 @@ function pintar() {
     $('enSel').hidden = true;
     const l = items.filter(x => x.entregado), lotes = {};
     for (const x of l) (lotes[x.lote || x.id] ||= []).push(x);
-    const orden = Object.values(lotes).sort((a, b) => (b[0].entregadoEl || '').localeCompare(a[0].entregadoEl || ''));
+    // primero las que faltan remitir, después las más nuevas
+    const orden = Object.values(lotes).sort((a, b) => (!!a[0].remitido - !!b[0].remitido) || (b[0].entregadoEl || '').localeCompare(a[0].entregadoEl || ''));
     $('enLista').innerHTML = orden.length ? orden.map(g => {
       const cajas = g.reduce((a, x) => a + num(x.cajas), 0), env = g.reduce((a, x) => a + total(x), 0);
-      return `<div class="en-lote"><div class="en-lote-cab"><b>Entregado el ${fechaTxt(g[0].entregadoEl)}</b><span>${g.length} ítem${g.length === 1 ? '' : 's'} · ${n0(cajas)} cajas · <b>${n0(env)} envases</b></span><button type="button" class="btn small" data-reabrir="${esc(g[0].lote || g[0].id)}">Volver a "por entregar"</button></div>
+      const L = esc(g[0].lote || g[0].id), rem = g[0].remitido;
+      return `<div class="en-lote${rem ? ' remitido' : ''}"><div class="en-lote-cab"><b>Entregado el ${fechaTxt(g[0].entregadoEl)}</b><span>${g.length} ítem${g.length === 1 ? '' : 's'} · ${n0(cajas)} cajas · <b>${n0(env)} envases</b></span><button type="button" class="btn small" data-reabrir="${L}">Volver a "por entregar"</button></div>
+        <div class="en-remito">${rem
+          ? `<span class="en-pill ok">✓ Remitido${g[0].remito ? ' · N° ' + esc(g[0].remito) : ''}</span><button type="button" class="btn small" data-desremitir="${L}">Quitar</button>`
+          : `<span class="en-pill falta">Falta remitir</span><input class="en-remito-in" data-remito-in="${L}" placeholder="N° de remito (opcional)" aria-label="Número de remito"><button type="button" class="btn small primary" data-remitir="${L}">Marcar remitido</button>`}</div>
         <div class="fl-lista">${g.map(x => filaItem(x, false)).join('')}</div></div>`;
     }).join('') : '<div class="pl-vacio">Todavía no cerraste ninguna entrega.</div>';
     $('enRes').innerHTML = '';
@@ -146,10 +153,17 @@ $('enLista').addEventListener('change', e => {
   }
 });
 $('enLista').addEventListener('click', async e => {
+  const rm = e.target.closest('[data-remitir]'), dr = e.target.closest('[data-desremitir]');
+  if (rm || dr) {
+    const L = (rm || dr).dataset.remitir || (rm || dr).dataset.desremitir, g = items.filter(x => (x.lote || x.id) === L);
+    const remito = rm ? ($('enLista').querySelector(`[data-remito-in="${CSS.escape(L)}"]`)?.value || '').trim() : '';
+    await Promise.all(g.map(x => FB.fb.updateDoc(FB.fb.doc(col(), x.id), { remitido: !!rm, remito: rm ? remito : '' })));
+    return;
+  }
   const r = e.target.closest('[data-reabrir]');
   if (r) {
     const g = items.filter(x => (x.lote || x.id) === r.dataset.reabrir);
-    await Promise.all(g.map(x => FB.fb.updateDoc(FB.fb.doc(col(), x.id), { entregado: false, lote: null, entregadoEl: null })));
+    await Promise.all(g.map(x => FB.fb.updateDoc(FB.fb.doc(col(), x.id), { entregado: false, lote: null, entregadoEl: null, remitido: false, remito: '' })));
     return;
   }
   if (e.target.closest('.en-chk') || e.target.closest('#enTodos') || e.target.closest('.en-todos')) return;
@@ -161,14 +175,16 @@ $('enLista').addEventListener('click', async e => {
   $('enCancelar').hidden = $('enBorrar').hidden = false; $('enBorrar').dataset.ok = ''; $('enBorrar').textContent = 'Borrar';
   calcForm(); pintar(); sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
-$('enLista').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.en-item')) { e.preventDefault(); e.target.click(); } });
+$('enLista').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.matches('[data-remito-in]')) { e.preventDefault(); $('enLista').querySelector(`[data-remitir="${CSS.escape(e.target.dataset.remitoIn)}"]`)?.click(); return; } if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.en-item')) { e.preventDefault(); e.target.click(); } });
 $('enSel').addEventListener('click', async e => {
   if (e.target.closest('#enLimpiarSel')) { elegidos = new Set(); pintar(); return; }
   const b = e.target.closest('#enEntregar'); if (!b) return;
   const sel = items.filter(x => elegidos.has(x.id) && !x.entregado); if (!sel.length) return;
   if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = `¿Cerrar ${sel.length} ítem${sel.length === 1 ? '' : 's'}? Tocá de nuevo`; return; }
   const lote = 'L' + Date.now().toString(36), hoy = hoyISO(), env = sel.reduce((a, x) => a + total(x), 0);
-  await Promise.all(sel.map(x => FB.fb.updateDoc(FB.fb.doc(col(), x.id), { entregado: true, lote, entregadoEl: hoy })));
+  const remito = ($('enRemitoSel')?.value || '').trim();
+  await Promise.all(sel.map(x => FB.fb.updateDoc(FB.fb.doc(col(), x.id), { entregado: true, lote, entregadoEl: hoy, remitido: !!remito, remito })));
   elegidos = new Set(); msg(`Entregado: ${n0(env)} envases.`);
 });
 $('enVista').addEventListener('click', e => {
