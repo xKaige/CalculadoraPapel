@@ -2,7 +2,7 @@
 // y los vuelve a cargar desde ese mismo archivo. Lo que se cargó después de la copia no se borra.
 const COLECCIONES = [
   ['presupuestosTest', 'Presupuestos'], ['planilla', 'Pedidos'], ['clientes', 'Clientes'], ['produccion', 'Producción'],
-  ['ordenes', 'Órdenes de trabajo'], ['fletes', 'Flete'], ['horas', 'Horas'], ['presupuestos', 'Presupuestos viejos'], ['config', 'Configuración'],
+  ['ordenes', 'Órdenes de trabajo'], ['fletes', 'Flete'], ['entregas', 'Entregas'], ['horas', 'Horas'], ['presupuestos', 'Presupuestos viejos'], ['config', 'Configuración'],
 ];
 const HOJA = '_respaldo', TROZO = 30000;
 

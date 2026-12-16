@@ -235,6 +235,28 @@
   .fl-curso { color: var(--pinza); font-weight: 600; }
   @media (max-width: 560px) { #flForm .fl-hcol { grid-column: 1 / -1; } }
   .fl-total { margin-top: 14px; }
+  .en-calc { font-size: .95rem; } .en-calc b { color: var(--accent); }
+  .en-item { grid-template-columns: auto 54px minmax(0, 1fr) auto; }
+  .en-lote .en-item, .en-item:not(:has(.en-chk)) { grid-template-columns: 54px minmax(0, 1fr) auto; }
+  .en-item.elegido { background: var(--accent-soft); }
+  .en-chk { display: flex; align-items: center; margin: 0; padding: 4px; cursor: pointer; }
+  .en-chk input, .en-todos input { width: 20px; height: 20px; accent-color: var(--accent); cursor: pointer; }
+  .en-todos { padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: .85rem; color: var(--muted); }
+  .en-todos label { display: inline-flex; align-items: center; gap: 8px; margin: 0; cursor: pointer; }
+  .en-trab { font-weight: 600; overflow-wrap: anywhere; }
+  .en-cuenta { font-family: "JetBrains Mono", monospace; font-variant-numeric: tabular-nums; font-size: .88rem; margin-top: 2px; }
+  .en-cuenta .fl-detalle { font-family: Inter, system-ui, sans-serif; }
+  .en-u { font-size: .72rem; color: var(--muted); }
+  .en-sel { position: sticky; bottom: 10px; z-index: 4; margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 12px; background: var(--card); box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+  .en-sel[hidden] { display: none; }
+  .en-big { color: var(--accent); font-size: 1.1rem; }
+  .en-tot > div { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: baseline; padding: 7px 2px; border-bottom: 1px solid var(--line); }
+  .en-tot b { font-family: "JetBrains Mono", monospace; font-variant-numeric: tabular-nums; }
+  .en-tot .en-tot-g { border-bottom: 0; font-weight: 700; }
+  .en-lote { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; overflow: hidden; }
+  .en-lote-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 12px; background: var(--hover); }
+  .en-lote-cab .btn { margin-left: auto; }
+  @media (max-width: 420px) { .en-item { grid-template-columns: auto 46px minmax(0, 1fr) auto; gap: 8px; padding: 10px 8px; } .en-tot > div { grid-template-columns: minmax(0, 1fr) auto; } .en-tot > div .estado { grid-column: 1; grid-row: 2; } }
   .fl-total-g { align-items: end; }
   .res-importe { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
   .res-importe .big { font-size: 1.6rem; }
@@ -766,6 +788,7 @@
     <button class="tab" role="tab" data-tool="clientes" aria-selected="false">Clientes</button>
     <button class="tab" role="tab" data-tool="produccion" aria-selected="false">Producción</button>
     <button class="tab" role="tab" data-tool="flete" aria-selected="false">Flete</button>
+    <button class="tab" role="tab" data-tool="entregas" aria-selected="false">Entregas</button>
     <button class="tab" role="tab" data-tool="comparar" aria-selected="false">Comparar</button>
     <button class="tab" role="tab" data-tool="poses" aria-selected="false">Poses por pliego</button>
     <button class="tab" role="tab" data-tool="horas" aria-selected="false">Cálculo de horas</button>
@@ -1151,6 +1174,7 @@
   <!-- ===== Herramienta: Producción (tablero por etapas, produccion.js) ===== -->
   <section class="tool card" id="produccion" hidden></section>
   <section class="tool card" id="flete" hidden></section>
+  <section class="tool card" id="entregas" hidden></section>
 
   <!-- ===== Herramienta: Comparar orden recibida vs. presupuesto (código en comparar.js) ===== -->
   <section class="tool card" id="comparar" hidden></section>
@@ -1166,7 +1190,7 @@
     <table class="atajos">
       <tr><td><kbd>Ctrl</kbd> + <kbd>S</kbd></td><td>Guardar lo que estás cargando (presupuesto, pedido, cliente o viaje)</td></tr>
       <tr><td><kbd>Alt</kbd> + <kbd>N</kbd></td><td>Nuevo: presupuesto nuevo, o limpia el formulario de la pestaña</td></tr>
-      <tr><td><kbd>Alt</kbd> + <kbd>1</kbd> … <kbd>9</kbd></td><td>Ir a una pestaña: 1 Presupuesto, 2 Pedidos, 3 Peso de papel, 4 Clientes, 5 Producción, 6 Flete, 7 Comparar, 8 Poses, 9 Horas</td></tr>
+      <tr><td><kbd>Alt</kbd> + <kbd>1</kbd> … <kbd>9</kbd></td><td>Ir a una pestaña: 1 Presupuesto, 2 Pedidos, 3 Peso de papel, 4 Clientes, 5 Producción, 6 Flete, 7 Entregas, 8 Comparar, 9 Poses</td></tr>
       <tr><td><kbd>/</kbd></td><td>Ir al buscador de la pestaña</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>Cerrar ventanas y menús</td></tr>
       <tr><td><kbd>?</kbd></td><td>Mostrar esta ayuda</td></tr>
@@ -2570,6 +2594,7 @@
 <script type="module" src="clientes.js"></script>
 <script type="module" src="produccion.js"></script>
 <script type="module" src="flete.js"></script>
+<script type="module" src="entregas.js"></script>
 <script>
   // Botón sol/luna: alterna modo claro y oscuro y lo recuerda en esta compu
   (function () {
