@@ -256,7 +256,9 @@ export function presupuestarRevista(e) {
     f.pasadas = f.modo === 'ret' ? vueltas(Math.max(colF, colD)) : vueltas(colF) + vueltas(colD);
     pasadas += f.pasadas;
     const netos = Math.ceil(cant / f.copias);
-    const dem = Math.ceil((colF > 0 ? Math.max(0, d.frente || 0) : 0) + (colD > 0 ? Math.max(0, d.dorso || 0) : 0) + Math.max(0, (d.pct || 0) / 100 * netos));
+    // la demasía fija es para todo el trabajo y se reparte entre los pliegos, salvo que se pida sumarla en cada uno
+    const fija = (colF > 0 ? Math.max(0, d.frente || 0) : 0) + (colD > 0 ? Math.max(0, d.dorso || 0) : 0);
+    const dem = Math.ceil((d.porPliego ? fija : fija / formas.length) + Math.max(0, (d.pct || 0) / 100 * netos));
     f.netos = netos; f.dem = dem; f.pm = netos + dem;
     pmI += f.pm; netosI += netos; demI += dem; chapas += f.chapas; posturas += f.posturas;
     millaresCol += Math.max(m.minMillar || 0, f.pm / 1000) * (colF + colD);

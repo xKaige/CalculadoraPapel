@@ -215,6 +215,7 @@ sec.innerHTML = `
     <div><label for="tsDemFrente">Frente</label><div class="field"><input id="tsDemFrente" inputmode="numeric"><span class="unit">pl.</span></div></div>
     <div id="tsDemDorsoBox"><label for="tsDemDorso">Dorso</label><div class="field"><input id="tsDemDorso" inputmode="numeric"><span class="unit">pl.</span></div></div>
     <div class="full"><label for="tsDemPct">Además, % del tiraje (opcional)</label><div class="field"><input id="tsDemPct" inputmode="decimal"><span class="unit">%</span></div></div>
+    <label class="full ts-check" data-solo="revista"><input type="checkbox" id="tsDemPorPliego"> Sumar la demasía en cada pliego del interior (si no, es una sola demasía para todo el libro)</label>
     <div class="full estado" id="tsDemInfo"></div>
   </div>
 
@@ -443,7 +444,7 @@ function valorInicial(k) {
 }
 function snapshot() {
   const c = {}; CAMPOS.forEach(k => c[k] = $(k).value);
-  return { campos: c, uTr, demModo, iva, papelMon, microMon, margenCant: { ...margenCant }, microPlanchas: { ...microPlanchas }, sacabocadoSuma: $('tsSacabocadoSuma').checked, mismaChapa: $('tsMismaChapa').checked, termSel: structuredClone(termSel), tipo, tapaMon, tapaOn: $('tsTapaOn').checked, tapaMismaChapa: $('tsTapaMismaChapa').checked, uMicro, maquinaFija, gramajeCalc, tapaGramajeCalc, packMed, troqEnc: $('tsTroqEnc').checked, uTroq, uPapel, pantones: structuredClone(pantones) };
+  return { campos: c, uTr, demModo, iva, papelMon, microMon, margenCant: { ...margenCant }, microPlanchas: { ...microPlanchas }, sacabocadoSuma: $('tsSacabocadoSuma').checked, mismaChapa: $('tsMismaChapa').checked, termSel: structuredClone(termSel), tipo, tapaMon, tapaOn: $('tsTapaOn').checked, tapaMismaChapa: $('tsTapaMismaChapa').checked, uMicro, maquinaFija, gramajeCalc, tapaGramajeCalc, packMed, troqEnc: $('tsTroqEnc').checked, uTroq, uPapel, pantones: structuredClone(pantones), demPorPliego: $('tsDemPorPliego').checked };
 }
 function restaurar(s) {
   if (!s) return;
@@ -458,7 +459,7 @@ function restaurar(s) {
   // presupuestos viejos: un solo número de planchas para todas las cantidades
   microPlanchas = { ...(s.microPlanchas || (s.campos?.tsMicroPlanchas ? { '*': s.campos.tsMicroPlanchas } : {})) }; pintarPlanchas.clave = null;
   $('tsMismaChapa').checked = !!s.mismaChapa;
-  uMicro = s.uMicro || 'cm'; maquinaFija = s.maquinaFija || null; $('tsSacabocadoSuma').checked = s.sacabocadoSuma !== false; $('tsTroqEnc').checked = s.troqEnc !== false; uTroq = s.uTroq || 'mm'; uPapel = s.uPapel || 'cm'; pantones = structuredClone(s.pantones || []); pintarPantones();
+  uMicro = s.uMicro || 'cm'; maquinaFija = s.maquinaFija || null; $('tsSacabocadoSuma').checked = s.sacabocadoSuma !== false; $('tsTroqEnc').checked = s.troqEnc !== false; $('tsDemPorPliego').checked = !!s.demPorPliego; uTroq = s.uTroq || 'mm'; uPapel = s.uPapel || 'cm'; pantones = structuredClone(s.pantones || []); pintarPantones();
   gramajeCalc = s.gramajeCalc ?? null; tapaGramajeCalc = s.tapaGramajeCalc ?? null; packMed = s.packMed || 'troquel';
   // presupuestos viejos: el formato del micro era un texto ("70×100")
   if (s.campos && s.campos.tsMicroW == null) {
@@ -776,7 +777,7 @@ function entrada() {
       papel: { nombre: `${$('tsPapelNombre').value.trim()} ${num($('tsGramaje').value) ? fmt(num($('tsGramaje').value), 0) + ' g' : ''}`.trim(), gramaje: gramajeCalc ?? num($('tsGramaje').value), precio: num($('tsPapelPrecio').value), unidad: $('tsPapelUnidad').value, porPaquete: Math.floor(num($('tsPapelPaq').value)), moneda: papelMon },
       compra: { w: cw, h: ch }, corte: corte || 0, maq,
       maquina: maquina || {},
-      demasia: { frente: num($('tsDemFrente').value), dorso: num($('tsDemDorso').value), pct: num($('tsDemPct').value) },
+      demasia: { frente: num($('tsDemFrente').value), dorso: num($('tsDemDorso').value), pct: num($('tsDemPct').value), porPliego: $('tsDemPorPliego').checked },
       terminaciones, otros,
       pantones: pantones.filter(x => x.precio > 0 || x.kg > 0).map(x => ({ ...x, precio: num(x.precio), kg: num(x.kg), cob: x.cob === '' || x.cob == null ? null : num(x.cob) })),
       tinta: { cobertura: num(cat.defaults.tintaCobertura), consumo: num(cat.defaults.tintaConsumo), minKg: num(cat.defaults.tintaMinKg), lavado: num(cat.defaults.tintaLavado) },
@@ -1005,7 +1006,7 @@ function calcular() {
     set('tsDescV', r.descuento ? `− ${pesos(r.descuento)}` : '—'); set('tsSub', pesos(r.subtotal)); set('tsIvaV', iva ? `${pesos(r.iva)} (${fmt(iva, 1)} %)` : '—');
     set('tsUnit', pesos(r.unitario)); set('tsUnitIva', pesos(r.unitarioIva));
     set('tsPliegos', r.revista ? `Interior ${fmt(r.interior.pm, 0)} / ${fmt(r.interior.pc, 0)}${r.tapa ? ` · Tapa ${fmt(r.tapa.pm, 0)} / ${fmt(r.tapa.pc, 0)}` : ''}` : `${fmt(r.pm, 0)} / ${fmt(r.pc, 0)}  (demasía ${fmt(r.dem, 0)})`);
-    if (r.revista) $('tsDemInfo').textContent = `Demasía del interior: ${fmt(r.interior.dem, 0)} pliegos en total (la demasía se suma en cada uno de los ${r.formas.length} pliegos).${r.tapa ? ` Tapa: ${fmt(r.tapa.dem, 0)}.` : ''}`; else
+    if (r.revista) $('tsDemInfo').textContent = `Demasía del interior: ${fmt(r.interior.dem, 0)} pliegos en total${r.formas.length > 1 ? (b.demasia.porPliego ? ` (se suma en cada uno de los ${r.formas.length} pliegos)` : ` (repartida entre los ${r.formas.length} pliegos)`) : ''}.${r.tapa ? ` Tapa: ${fmt(r.tapa.dem, 0)}.` : ''}`; else
     $('tsDemInfo').textContent = `Demasía total: ${[r.demF && `frente ${fmt(r.demF, 0)}`, r.demD && `dorso ${fmt(r.demD, 0)}`, r.demP && `${fmt(b.demasia.pct, 1)} % del tiraje ${fmt(r.demP, 0)}`].filter(Boolean).join(' + ') || '0'} = ${fmt(r.dem, 0)} pliegos.`; set('tsKilos', r.kilos ? fmt(r.kilos, 2) + ' kg' : '—');
     let grupo = '';
     $('tsDetalle').innerHTML = '<thead><tr><th>Ítem</th><th>Cálculo</th><th style="text-align:right">Subtotal</th></tr></thead><tbody>' + r.lineas.map(l => {
@@ -1312,7 +1313,7 @@ function aplicarDefaults(todo) {
 }
 function nuevoPresupuesto(aviso = 'Presupuesto nuevo.') {
   ['tsCliente', 'tsTrabajo', 'tsCantidades', 'tsTw', 'tsTh', 'tsPoses', 'tsMicroTipo', 'tsMicroW', 'tsMicroH', 'tsMicroPrecio', 'tsPreimp', 'tsPruebas', 'tsFlete', 'tsOtro', 'tsPorCaja', 'tsCajaPrecio', 'tsNumero', 'tsSacabocado', 'tsCunoMolde', 'tsCajaL', 'tsCajaA', 'tsCajaH', 'tsDesbarbado', 'tsVentana', 'tsArmado', 'tsEmpaque', 'tsPaginas', 'tsPagsPliego', 'tsTapaPoses', 'tsTroqGuarda', 'tsTroqFondo', 'tsTroqBocas', 'tsTroqArm'].forEach(id => $(id).value = '');
-  $('tsTroqCierre').value = 'opuesto'; $('tsTroqLeng').value = '15'; $('tsTroqPeg').value = '15'; $('tsTroqSalto').value = '4'; $('tsTroqEnc').checked = true; uTroq = 'mm'; uPapel = 'cm'; pantones = []; pintarPantones();
+  $('tsTroqCierre').value = 'opuesto'; $('tsTroqLeng').value = '15'; $('tsTroqPeg').value = '15'; $('tsTroqSalto').value = '4'; $('tsTroqEnc').checked = true; uTroq = 'mm'; uPapel = 'cm'; pantones = []; pintarPantones(); $('tsDemPorPliego').checked = false;
   $('tsFecha').value = fechaAuto = hoy(); $('tsDesc').value = '0'; abierto = null; aplicarDefaults(true); margenCant = {}; pintarMargenes.clave = null; microPlanchas = {}; pintarPlanchas.clave = null; $('tsMicroPor').value = 'm2'; $('tsSacabocadoSuma').checked = true;
   for (const k in termSel) delete termSel[k]; maquinaFija = null; gramajeCalc = tapaGramajeCalc = null; abiertoCerrado = false; pintarTerminaciones();
   $('tsClienteWrap').hidden = true; $('tsCorteWrap').hidden = true; $('tsGuardar').textContent = 'Guardar presupuesto';
