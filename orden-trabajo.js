@@ -149,7 +149,7 @@ function procesos(r, q, calc, x, extra) {
     if (T && T.piezas > 1 && tp.maq) cortes.push(`Tapa: cortar las ${fmtN(T.pc)} hojas en ${T.piezas} → pliegos de ${cm(tp.maq.w)} × ${cm(tp.maq.h)} cm.`);
     if (cortes.length) add('Corte del papel', cortes.join(' '));
     if (moldes.length) add('Moldes', `Pedir / verificar ${moldes.join(' y ')} antes de terminación.`);
-    add('Preimpresión / CTP', [I && x.formas ? `Interior: ${resumenFormas(x.formas)} · ${fmtN(I.chapas)} chapas · ${E.pagsCara} págs. por cara` : '', tp && tp.poses > 0 ? `Tapa: ${tp.poses} por pliego · ${chapasDe(tp.colF, tp.colD, tp.mismaChapa)} chapas` : '', `Pinza ${fmt(pinza, 0)} mm.`].filter(Boolean).join(' · '));
+    add('Preimpresión / CTP', [I && x.formas ? `Interior: ${resumenFormas(x.formas)} · ${fmtN(I.chapas)} chapas · ${E.unaCara ? `${E.pagsCara} págs. por pliego (solo frente)` : `${E.pagsCara * 2} págs. por pliego (${E.pagsCara} por cara)`}` : '', tp && tp.poses > 0 ? `Tapa: ${tp.poses} por pliego · ${chapasDe(tp.colF, tp.colD, tp.mismaChapa)} chapas` : '', `Pinza ${fmt(pinza, 0)} mm.`].filter(Boolean).join(' · '));
     if (I) add('Impresión interior', `${b.maquina?.nombre ? b.maquina.nombre + ' · ' : ''}${caras(b.colF, b.colD, b.revista?.retiracion)} · ${x.formas.length} pliego${x.formas.length === 1 ? '' : 's'} · ${fmtN(I.netos)} + ${fmtN(I.dem)} de demasía = ${fmtN(I.pm)} pliegos de máquina · ${fmtN(I.posturas)} posturas.`);
     if (T && tp) add('Impresión tapa', `${caras(tp.colF, tp.colD, tp.mismaChapa)} · ${fmtN(T.netos)} + ${fmtN(T.dem)} de demasía = ${fmtN(T.pm)} pliegos.`);
     for (const t of terms) add(t.nombre, termDet(t));

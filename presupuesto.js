@@ -153,7 +153,7 @@ sec.innerHTML = `
     <div><label for="tsPinza">Pinza</label><div class="field"><input id="tsPinza" inputmode="decimal" value="10"><span class="unit">mm</span></div></div>
     <div class="full" data-solo="comun pack"><label for="tsPoses" id="tsPosesTit">Poses por pliego de máquina</label><div class="field"><input id="tsPoses" inputmode="numeric" placeholder="auto"><span class="unit">poses</span></div></div>
     <div data-solo="revista"><label for="tsPaginas">Páginas del interior</label><div class="field"><input id="tsPaginas" inputmode="numeric" placeholder="32"><span class="unit">págs.</span></div></div>
-    <div data-solo="revista"><label for="tsPagsCara">Páginas por cara del pliego</label><div class="field"><input id="tsPagsCara" inputmode="numeric" placeholder="auto"><span class="unit">págs.</span></div></div>
+    <div data-solo="revista"><label for="tsPagsPliego">Páginas por pliego</label><div class="field"><input id="tsPagsPliego" inputmode="numeric" placeholder="auto"><span class="unit">págs.</span></div></div>
     <label class="full ts-check" data-solo="revista"><input type="checkbox" id="tsTapaOn" checked> La tapa va aparte, con su propio papel (se carga más abajo)</label>
     <div class="full estado" data-solo="revista">Si la tapa no va aparte, sumá sus 4 páginas a las del interior. Para abrochar a caballete las páginas van de a 4.</div>
   </div>
@@ -434,7 +434,7 @@ const CAMPOS = ['tsFecha', 'tsCliente', 'tsTrabajo', 'tsCantidades', 'tsTw', 'ts
   'tsPapelPrecio', 'tsPapelUnidad', 'tsPapelPaq', 'tsCw', 'tsCh', 'tsCorte', 'tsMw', 'tsMh', 'tsMaquina', 'tsColF', 'tsColD', 'tsDemFrente', 'tsDemDorso', 'tsDemPct',
   'tsMicroTipo', 'tsMicroW', 'tsMicroH', 'tsMicroPor', 'tsMicroPrecio', 'tsPreimp', 'tsPruebas', 'tsFlete', 'tsOtro', 'tsPorCaja', 'tsCajaPrecio', 'tsMargen', 'tsDesc', 'tsSacabocado', 'tsCunoMolde',
   'tsCajaTipo', 'tsCajaL', 'tsCajaA', 'tsCajaH', 'tsPiezasTroquel', 'tsTroqCierre', 'tsTroqLeng', 'tsTroqPeg', 'tsTroqGuarda', 'tsTroqFondo', 'tsTroqBocas', 'tsTroqSalto', 'tsTroqArm', 'tsDesbarbado', 'tsVentana', 'tsArmado', 'tsEmpaque',
-  'tsPaginas', 'tsPagsCara', 'tsTapaPapelSel', 'tsTapaPapelNombre', 'tsTapaGramaje', 'tsTapaPrecio', 'tsTapaUnidad', 'tsTapaPaq', 'tsTapaCw', 'tsTapaCh', 'tsTapaCorte', 'tsTapaColF', 'tsTapaColD', 'tsTapaLomo', 'tsTapaPoses'];
+  'tsPaginas', 'tsPagsPliego', 'tsTapaPapelSel', 'tsTapaPapelNombre', 'tsTapaGramaje', 'tsTapaPrecio', 'tsTapaUnidad', 'tsTapaPaq', 'tsTapaCw', 'tsTapaCh', 'tsTapaCorte', 'tsTapaColF', 'tsTapaColD', 'tsTapaLomo', 'tsTapaPoses'];
 
 function valorInicial(k) {
   const el = $(k);
@@ -450,6 +450,10 @@ function restaurar(s) {
   // Un campo que el presupuesto no tiene (se guardó antes de que existiera) vuelve a su valor inicial:
   // así no queda nada del presupuesto que estaba abierto antes (p. ej. el importe de un sacabocado)
   CAMPOS.forEach(k => { $(k).value = s.campos && s.campos[k] != null ? s.campos[k] : valorInicial(k); });
+  if (s.campos && s.campos.tsPagsPliego == null && num(s.campos.tsPagsCara) > 0) {   // antes se guardaban páginas por cara
+    const fyd = num(s.campos.tsColF) > 0 && num(s.campos.tsColD) > 0;
+    $('tsPagsPliego').value = String(Math.floor(num(s.campos.tsPagsCara)) * (fyd ? 2 : 1));
+  }
   uTr = s.uTr || 'mm'; demModo = s.demModo || 'auto'; iva = s.iva ?? 21; papelMon = s.papelMon || 'USD'; microMon = s.microMon || 'ARS'; margenCant = { ...(s.margenCant || {}) }; pintarMargenes.clave = null;
   // presupuestos viejos: un solo número de planchas para todas las cantidades
   microPlanchas = { ...(s.microPlanchas || (s.campos?.tsMicroPlanchas ? { '*': s.campos.tsMicroPlanchas } : {})) }; pintarPlanchas.clave = null;
@@ -732,7 +736,11 @@ function entrada() {
   // Revista: páginas por cara del pliego (lo que entra, redondeado a 1, 2, 4, 8, 16, 32 para que pliegue)
   const entranPags = rev && maq && tw > 0 && th > 0 && window.mejorPoses ? window.mejorPoses(maq.w * 10, maq.h * 10, tw, th, { pinza, calleX: calle, calleY: calle }) : 0;
   const autoPagsCara = entranPags > 0 ? 2 ** Math.floor(Math.log2(entranPags)) : 0;
-  const pagsCara = num($('tsPagsCara').value) > 0 ? Math.floor(num($('tsPagsCara').value)) : autoPagsCara;
+  // Se carga "páginas por pliego": con una sola cara impresa (4/0) son todas del frente; con frente y dorso, la mitad de cada lado
+  const unaCara = !(Math.floor(num($('tsColF').value)) > 0 && Math.floor(num($('tsColD').value)) > 0);
+  const pagsPliego = Math.floor(num($('tsPagsPliego').value));
+  const autoPagsPliego = autoPagsCara * (unaCara ? 1 : 2);
+  const pagsCara = pagsPliego > 0 ? (unaCara ? pagsPliego : Math.max(1, Math.floor(pagsPliego / 2))) : autoPagsCara;
   let tapa = null, tapaAbierta = null, tapaAutoPoses = 0;
   if (rev && $('tsTapaOn').checked) {
     const tcw = num($('tsTapaCw').value), tch = num($('tsTapaCh').value), tcorte = +$('tsTapaCorte').value || 1;
@@ -761,7 +769,7 @@ function entrada() {
     .filter(([, id]) => id !== 'tsSacabocado' || $('tsSacabocadoSuma').checked)   // sacabocado: solo si está tildado
     .map(([nombre, id, grupo]) => ({ nombre, precio: num($(id).value), moneda: 'ARS', grupo })).filter(o => o.precio > 0);
   return {
-    tw, th, autoPoses, poses, posesDibujo, porTroquel, maquinaObj: maquina, corte, rev, pack, caja, entranPags, autoPagsCara, pagsCara, tapaAbierta, tapaAutoPoses,
+    tw, th, autoPoses, poses, posesDibujo, porTroquel, maquinaObj: maquina, corte, rev, pack, caja, entranPags, autoPagsCara, pagsCara, unaCara, pagsPliego, autoPagsPliego, tapaAbierta, tapaAutoPoses,
     base: {
       revista: rev ? { paginas: Math.floor(num($('tsPaginas').value)), pagsCara, retiracion: $('tsMismaChapa').checked } : null, tapa,
       poses, colF: Math.floor(num($('tsColF').value)), colD: Math.floor(num($('tsColD').value)), mismaChapa: $('tsMismaChapa').checked,
@@ -932,7 +940,7 @@ function calcular() {
   $('tsPapelTit').textContent = rev ? 'Papel del interior' : pk ? 'Cartulina / cartón' : 'Papel';
   $('tsImpTit').textContent = rev ? 'Impresión del interior' : 'Impresión';
   $('tsMismaChapaLbl').textContent = rev ? 'Retiración: frente y dorso con la misma chapa (cada pliego da 2 juegos)' : 'El dorso usa las mismas chapas (tira y retira)';
-  $('tsPosesLbl').textContent = rev ? 'Páginas por cara' : 'Poses';
+  $('tsPosesLbl').textContent = rev ? 'Páginas por pliego' : 'Poses';
   $('tsTapaBox').hidden = !(rev && $('tsTapaOn').checked);
   $('tsTapaMon').dataset.cur = tapaMon; $('tsTapaMon').textContent = tapaMon === 'USD' ? 'US$' : '$';
   const E = entrada(), b = E.base;
@@ -945,12 +953,12 @@ function calcular() {
   };
   nota('tsGramajeNota', gramajeCalc, 'tsGramaje'); nota('tsTapaGramajeNota', tapaGramajeCalc, 'tsTapaGramaje');
   $('tsPmTxt').textContent = b.maq ? `${uPapel === 'mm' ? `${fmt(b.maq.w * 10, 0)} × ${fmt(b.maq.h * 10, 0)} mm` : `${fmt(b.maq.w, 1)} × ${fmt(b.maq.h, 1)} cm`}${!E.corte && b.compra.w ? ` · salen ${piezasPorCompra(b.compra.w, b.compra.h, 0, b.maq)} por pliego de compra` : ''}` : '—';
-  if (rev) $('tsPosesTxt').textContent = E.pagsCara ? String(E.pagsCara) + (num($('tsPagsCara').value) > 0 ? ' (a mano)' : '') : '—';
+  if (rev) $('tsPosesTxt').textContent = E.pagsCara ? `${E.unaCara ? E.pagsCara : E.pagsCara * 2} por pliego${E.unaCara ? ' (solo frente)' : ` (${E.pagsCara} por cara)`}${E.pagsPliego > 0 ? ' · a mano' : ''}` : '—';
   else $('tsPosesTxt').textContent = E.poses ? (E.porTroquel > 1 && !(num($('tsPoses').value) > 0) ? `${E.posesDibujo} sacab. × ${E.porTroquel} = ${E.poses}` : String(E.poses)) + (num($('tsPoses').value) > 0 ? ' (a mano)' : '') : '—';
   pintarSugerencias(E);
   if (pk) pintarTroquel();
   $('tsPoses').placeholder = E.autoPoses ? String(E.autoPoses) : 'auto';
-  $('tsPagsCara').placeholder = E.autoPagsCara ? String(E.autoPagsCara) : 'auto';
+  $('tsPagsPliego').placeholder = E.autoPagsPliego ? String(E.autoPagsPliego) : 'auto';
   $('tsTapaPoses').placeholder = E.tapaAutoPoses ? String(E.tapaAutoPoses) : 'auto';
   $('tsTapaAbierta').textContent = E.tapaAbierta ? `${fmt(E.tapaAbierta.w / 10, 1)} × ${fmt(E.tapaAbierta.h / 10, 1)} cm` : '—';
   $('tsTapaPmTxt').textContent = b.tapa?.maq ? `${fmt(b.tapa.maq.w, 1)} × ${fmt(b.tapa.maq.h, 1)} cm · ${b.tapa.poses || 0} por pliego` : '—';
@@ -965,8 +973,9 @@ function calcular() {
     const P = b.revista.paginas;
     if (!P) avisos.push('Cargá la cantidad de páginas del interior.');
     else if (P % 4) avisos.push(`${P} páginas no es múltiplo de 4: si va abrochada a caballete, sobran o faltan páginas.`);
-    if (!E.pagsCara) avisos.push(E.tw && b.maq ? 'La página no entra en el pliego de máquina con esa pinza. Revisá medidas o cargá las páginas por cara a mano.' : 'Cargá la medida de la página y el pliego para calcular cuántas entran.');
-    else if (num($('tsPagsCara').value) > 0 && E.entranPags > 0 && E.pagsCara > E.entranPags) avisos.push(`Cargaste ${E.pagsCara} páginas por cara, pero con estas medidas entran como máximo ${E.entranPags}.`);
+    if (!E.pagsCara) avisos.push(E.tw && b.maq ? 'La página no entra en el pliego de máquina con esa pinza. Revisá medidas o cargá las páginas por pliego a mano.' : 'Cargá la medida de la página y el pliego para calcular cuántas entran.');
+    else if (E.pagsPliego > 0 && E.entranPags > 0 && E.pagsCara > E.entranPags) avisos.push(`Cargaste ${E.pagsPliego} páginas por pliego, pero con estas medidas entran como máximo ${E.entranPags * (E.unaCara ? 1 : 2)}${E.unaCara ? '' : ` (${E.entranPags} por cara)`}.`);
+    else if (E.pagsPliego > 0 && !E.unaCara && E.pagsPliego % 2) avisos.push(`Con frente y dorso las páginas por pliego van de a 2 (la mitad de cada lado): se toman ${E.pagsCara * 2}.`);
     if (b.tapa && !b.tapa.poses) avisos.push(b.tapa.maq && E.tapaAbierta ? 'La tapa abierta no entra en su pliego de máquina. Elegí un pliego más grande o cargá las poses a mano.' : 'Completá el papel de la tapa (hoja de compra y pliego).');
     if (b.tapa?.maq && E.maquinaObj && !entraEnMaquina(b.tapa.maq, E.maquinaObj)) avisos.push(`El pliego de la tapa no entra en la ${E.maquinaObj.nombre}.`);
   } else if (!E.poses) avisos.push(E.tw && b.maq ? 'El trabajo no entra en el pliego de máquina con esa pinza. Revisá medidas o cargá las poses a mano.' : 'Cargá el corte a corte y el pliego de compra para calcular las poses.');
@@ -1158,7 +1167,7 @@ function pintarCorteRevista(doc, E, r, calle, pinza, im) {
   const filas = [
     ['Página cerrada', `${fmt(E.tw, 1)} × ${fmt(E.th, 1)} mm`],
     ['Páginas', `${b.revista.paginas || 0} interiores${b.tapa ? ' + tapa' : ''}`],
-    ['Interior', `${b.papel.nombre || '—'} · pliego de máquina ${fmt(b.maq.w, 1)} × ${fmt(b.maq.h, 1)} cm · ${E.pagsCara} págs. por cara · ${b.colF}/${b.colD}`],
+    ['Interior', `${b.papel.nombre || '—'} · pliego de máquina ${fmt(b.maq.w, 1)} × ${fmt(b.maq.h, 1)} cm · ${E.unaCara ? `${E.pagsCara} págs. por pliego (solo frente)` : `${E.pagsCara * 2} págs. por pliego (${E.pagsCara} por cara)`} · ${b.colF}/${b.colD}`],
     r && r.ok && ['Armado del interior', `${resumenFormas(r.formas)} · ${fmt(r.interior.chapas, 0)} chapas`],
     r && r.ok && ['Pliegos del interior', `${fmt(r.cant, 0)} ej. → ${fmt(r.interior.netos, 0)} pl. + ${fmt(r.interior.dem, 0)} demasía = ${fmt(r.interior.pm, 0)} pl. de máquina${b.compra.w ? ` = ${fmt(r.interior.pc, 0)} hojas de ${fmt(b.compra.w, 0)}×${fmt(b.compra.h, 0)}` : ''}`],
     b.tapa && ['Tapa', `${b.tapa.papel.nombre || '—'} · abierta ${fmt(E.tapaAbierta?.w / 10 || 0, 1)} × ${fmt(E.tapaAbierta?.h / 10 || 0, 1)} cm · ${b.tapa.poses} por pliego · ${b.tapa.colF}/${b.tapa.colD}${b.tapa.mismaChapa && b.tapa.colD ? ' · tira y retira' : ''}`],
@@ -1302,7 +1311,7 @@ function aplicarDefaults(todo) {
   if (todo) { $('tsPinza').value = d.pinza; iva = d.iva; }
 }
 function nuevoPresupuesto(aviso = 'Presupuesto nuevo.') {
-  ['tsCliente', 'tsTrabajo', 'tsCantidades', 'tsTw', 'tsTh', 'tsPoses', 'tsMicroTipo', 'tsMicroW', 'tsMicroH', 'tsMicroPrecio', 'tsPreimp', 'tsPruebas', 'tsFlete', 'tsOtro', 'tsPorCaja', 'tsCajaPrecio', 'tsNumero', 'tsSacabocado', 'tsCunoMolde', 'tsCajaL', 'tsCajaA', 'tsCajaH', 'tsDesbarbado', 'tsVentana', 'tsArmado', 'tsEmpaque', 'tsPaginas', 'tsPagsCara', 'tsTapaPoses', 'tsTroqGuarda', 'tsTroqFondo', 'tsTroqBocas', 'tsTroqArm'].forEach(id => $(id).value = '');
+  ['tsCliente', 'tsTrabajo', 'tsCantidades', 'tsTw', 'tsTh', 'tsPoses', 'tsMicroTipo', 'tsMicroW', 'tsMicroH', 'tsMicroPrecio', 'tsPreimp', 'tsPruebas', 'tsFlete', 'tsOtro', 'tsPorCaja', 'tsCajaPrecio', 'tsNumero', 'tsSacabocado', 'tsCunoMolde', 'tsCajaL', 'tsCajaA', 'tsCajaH', 'tsDesbarbado', 'tsVentana', 'tsArmado', 'tsEmpaque', 'tsPaginas', 'tsPagsPliego', 'tsTapaPoses', 'tsTroqGuarda', 'tsTroqFondo', 'tsTroqBocas', 'tsTroqArm'].forEach(id => $(id).value = '');
   $('tsTroqCierre').value = 'opuesto'; $('tsTroqLeng').value = '15'; $('tsTroqPeg').value = '15'; $('tsTroqSalto').value = '4'; $('tsTroqEnc').checked = true; uTroq = 'mm'; uPapel = 'cm'; pantones = []; pintarPantones();
   $('tsFecha').value = fechaAuto = hoy(); $('tsDesc').value = '0'; abierto = null; aplicarDefaults(true); margenCant = {}; pintarMargenes.clave = null; microPlanchas = {}; pintarPlanchas.clave = null; $('tsMicroPor').value = 'm2'; $('tsSacabocadoSuma').checked = true;
   for (const k in termSel) delete termSel[k]; maquinaFija = null; gramajeCalc = tapaGramajeCalc = null; abiertoCerrado = false; pintarTerminaciones();
