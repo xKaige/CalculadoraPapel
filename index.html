@@ -850,6 +850,7 @@
       <div class="label" id="resLabel">Peso total</div>
       <div class="big" id="resBig">—</div>
       <dl>
+        <dt id="resEqLbl">Equivale a</dt><dd id="resEq">—</dd>
         <dt>Peso por hoja</dt><dd id="resHoja">—</dd>
         <dt>Superficie por hoja</dt><dd id="resM2">—</dd>
         <dt>Superficie total</dt><dd id="resM2Total">—</dd>
@@ -1495,7 +1496,7 @@
   // Importe del papel según los kilos: precio por kilo en US$ (con el dólar oficial venta) o en pesos
   let precioMon = localStorage.getItem('pliego-peso-mon') || 'USD';
   const dolarOficial = () => { try { return JSON.parse(localStorage.getItem('dolar-bna-v1') || 'null')?.venta || 0; } catch (e) { return 0; } };
-  function pintarImporte(kilos) {
+  function pintarImporte(kilos, hojasTxt = '') {
     const box = $('resImporte'), pk = parseNum($('precioKg').value);
     $('precioKgMon').textContent = precioMon === 'USD' ? 'US$' : '$'; $('precioKgMon').dataset.cur = precioMon;
     $('precioKg').placeholder = precioMon === 'USD' ? '1,60' : '2.300';
@@ -1512,7 +1513,7 @@
     $('resImporteBig').textContent = f2(con);
     $('resSinIva').textContent = f2(sin); $('resIva').textContent = f2(con - sin); $('resConIva').textContent = f2(con);
     $('resImporteInfo').textContent = (precioMon === 'USD' && !d) ? 'Sin cotización del dólar: queda en dólares.'
-      : `${fmt(kilos, 2)} kg × ${p2(pk * k)} el kilo ${conInc ? 'con' : 'sin'} IVA` + (precioMon === 'USD' ? ` (US$ ${fmt(pk, 2)} × dólar oficial ${p2(d)})` : '') + '.';
+      : `${hojasTxt ? hojasTxt + ' · ' : ''}${fmt(kilos, 2)} kg × ${p2(pk * k)} el kilo ${conInc ? 'con' : 'sin'} IVA` + (precioMon === 'USD' ? ` (US$ ${fmt(pk, 2)} × dólar oficial ${p2(d)})` : '') + '.';
   }
   function calcular() {
     listoParaPedido(null);
@@ -1532,7 +1533,7 @@
 
     if (!(m2Hoja > 0) || !(gramaje > 0)) {
       $('resBig').textContent = '—';
-      $('resHoja').textContent = $('resM2').textContent = $('resM2Total').textContent = '—';
+      $('resHoja').textContent = $('resM2').textContent = $('resM2Total').textContent = $('resEq').textContent = '—';
       return;
     }
 
@@ -1541,24 +1542,26 @@
 
     if (!(cantidad > 0)) {
       $('resBig').textContent = '—';
-      $('resM2Total').textContent = '—';
+      $('resM2Total').textContent = $('resEq').textContent = '—';
       return;
     }
 
     if (modo === 'hojas') {
       const kilos = gHoja * cantidad / 1000;
       $('resBig').textContent = fmt(kilos, 2) + ' kg';
+      $('resEqLbl').textContent = 'Hojas y kilos'; $('resEq').textContent = `${fmt(cantidad, 0)} hojas = ${fmt(kilos, 2)} kg`;
       $('resM2Total').textContent = fmt(m2Hoja * cantidad, 2) + ' m²';
-      pintarImporte(kilos);
+      pintarImporte(kilos, `${fmt(cantidad, 0)} hojas`);
       listoParaPedido({ formato: `${fmt(ancho, 1)}×${fmt(largo, 1)}`, material: `${fmt(gramaje, 1)} g`,
         pliegos: Math.round(cantidad), kilos: Math.round(kilos * 100) / 100 });
     } else {
       const hojasExactas = cantidad * 1000 / gHoja;
       const hojas = Math.floor(hojasExactas);
       $('resBig').textContent = fmt(hojas, 0) + ' hojas';
+      $('resEqLbl').textContent = 'Kilos y hojas'; $('resEq').textContent = `${fmt(cantidad, 2)} kg ≈ ${fmt(hojas, 0)} hojas`;
       $('resM2Total').textContent = fmt(m2Hoja * hojasExactas, 2) + ' m²';
       hint.textContent = 'Valor exacto: ' + fmt(hojasExactas, 2) + ' hojas (se redondea hacia abajo).';
-      pintarImporte(cantidad);
+      pintarImporte(cantidad, `≈ ${fmt(hojas, 0)} hojas`);
       hint.hidden = false;
       listoParaPedido({ formato: `${fmt(ancho, 1)}×${fmt(largo, 1)}`, material: `${fmt(gramaje, 1)} g`,
         pliegos: hojas, kilos: Math.round(cantidad * 100) / 100 });
